@@ -11,7 +11,7 @@ interface CodeBlockProps {
   code: string;
   language?: string;
   filepath?: string;
-  onRunInCanvas?: (code: string) => void;
+  onRunInCanvas?: (code: string, language?: string, filepath?: string) => void;
   onApplyToFile?: (filepath: string, code: string) => void;
 }
 
@@ -72,7 +72,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
         <div className="flex items-center gap-1.5 font-sans shrink-0">
           {onRunInCanvas && (
             <button
-              onClick={() => onRunInCanvas(code)}
+              onClick={() => onRunInCanvas(code, language, filepath)}
               className="flex items-center gap-1 px-2.5 py-1 rounded bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-800 text-xs font-medium transition-colors cursor-pointer"
               title="Run in Live Preview Canvas"
             >

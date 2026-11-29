@@ -258,34 +258,35 @@
 
   .los-glass-surface {
     background:
-      linear-gradient(180deg, rgba(226, 232, 240, 0.065) 0%, rgba(15, 23, 42, 0.14) 28%, rgba(6, 11, 23, 0.78) 100%);
-    backdrop-filter: blur(18px) saturate(140%);
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
-    border: 1px solid rgba(203, 213, 225, 0.18);
+      radial-gradient(110% 80% at 50% 0%, rgba(248, 250, 252, 0.065) 0%, rgba(15, 23, 42, 0) 54%),
+      linear-gradient(180deg, rgba(16, 26, 44, 0.66) 0%, rgba(5, 9, 19, 0.84) 100%);
+    backdrop-filter: blur(20px) saturate(145%);
+    -webkit-backdrop-filter: blur(20px) saturate(145%);
+    border: 1px solid rgba(226, 232, 240, 0.14);
     box-shadow:
-      inset 0 1px 0 rgba(248, 250, 252, 0.24),
-      inset 0 -1px 0 rgba(34, 211, 238, 0.1),
-      0 20px 44px -18px rgba(2, 6, 23, 0.92),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      inset 0 -1px 0 rgba(52, 211, 153, 0.12),
+      0 20px 44px -18px rgba(2, 6, 23, 0.94),
       0 0 28px -18px rgba(34, 211, 238, 0.24);
   }
 
   .los-glass-elevated {
     background:
-      radial-gradient(120% 85% at 50% 0%, rgba(226, 232, 240, 0.095) 0%, rgba(15, 23, 42, 0.05) 55%),
-      linear-gradient(155deg, rgba(13, 22, 42, 0.9) 0%, rgba(5, 10, 22, 0.92) 100%);
-    backdrop-filter: blur(22px) saturate(150%);
-    -webkit-backdrop-filter: blur(22px) saturate(150%);
-    border: 1px solid rgba(226, 232, 240, 0.24);
+      radial-gradient(120% 85% at 50% 0%, rgba(248, 250, 252, 0.085) 0%, rgba(15, 23, 42, 0.05) 55%),
+      linear-gradient(155deg, rgba(11, 19, 36, 0.82) 0%, rgba(4, 8, 18, 0.92) 100%);
+    backdrop-filter: blur(22px) saturate(155%);
+    -webkit-backdrop-filter: blur(22px) saturate(155%);
+    border: 1px solid rgba(226, 232, 240, 0.2);
     box-shadow:
-      inset 0 1px 0 rgba(248, 250, 252, 0.3),
-      inset 0 -1px 0 rgba(56, 189, 248, 0.14),
-      0 24px 54px -16px rgba(2, 6, 23, 0.95),
-      0 0 34px -16px rgba(34, 211, 238, 0.28);
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      inset 0 -1px 0 rgba(52, 211, 153, 0.16),
+      0 24px 54px -16px rgba(2, 6, 23, 0.96),
+      0 0 36px -16px rgba(34, 211, 238, 0.26);
   }
 
   .los-dock-surface {
     background:
-      linear-gradient(180deg, rgba(226, 232, 240, 0.09) 0%, rgba(12, 19, 36, 0.92) 22%, rgba(4, 7, 15, 0.97) 100%);
+      linear-gradient(180deg, rgba(226, 232, 240, 0.09) 0%, rgba(10, 16, 30, 0.92) 22%, rgba(3, 6, 13, 0.98) 100%);
     backdrop-filter: blur(20px) saturate(140%);
     -webkit-backdrop-filter: blur(20px) saturate(140%);
     border-top: 1px solid rgba(226, 232, 240, 0.25);
@@ -310,6 +311,32 @@
       transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
       opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
     will-change: transform, opacity;
+  }
+
+  .los-vortex-spin-slow {
+    animation: los-spin 36s linear infinite;
+  }
+
+  .los-vortex-spin-reverse {
+    animation: los-spin-reverse 26s linear infinite;
+  }
+}
+
+@keyframes los-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes los-spin-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
   }
 }
 
@@ -371,7 +398,9 @@
 @media (prefers-reduced-motion: reduce) {
   .mercury-caustic-drift,
   .mercury-caustic-drift-active,
-  .galactic-orb {
+  .galactic-orb,
+  .los-vortex-spin-slow,
+  .los-vortex-spin-reverse {
     animation: none !important;
   }
 

@@ -47,7 +47,11 @@ export const NavigationDock: React.FC<NavigationDockProps> = ({
   return (
     <nav
       aria-label="Primary spatial dock"
-      className="relative z-40 shrink-0 h-16 los-dock-surface px-2 sm:px-6 flex items-center justify-center"
+      className="relative z-40 shrink-0 h-14 los-dock-surface px-2 sm:px-6 flex items-center justify-center border-t border-slate-200/20"
+      style={{
+        boxShadow:
+          'inset 0 1px 0 rgba(255,255,255,0.22), 0 -10px 30px -12px rgba(2,6,23,0.92)',
+      }}
     >
       <div className="max-w-4xl w-full flex items-center justify-between sm:justify-center sm:gap-4 md:gap-7">
         <button

@@ -1,6 +1,11 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { extractFilesFromResponse, safeEvaluateMath, bundlePreviewHtml } from './toolExecutor';
+import {
+  extractFilesFromResponse,
+  safeEvaluateMath,
+  bundlePreviewHtml,
+  resolveSnippetTargetPath,
+} from './toolExecutor';
 
 test('extractFilesFromResponse parses annotated code blocks', () => {
   const md = `
@@ -66,6 +71,8 @@ test('bundlePreviewHtml packages files with Tailwind and console listener', () =
   assert.equal(html.includes('tailwindcss'), true);
   assert.equal(html.includes('Active Preview'), true);
   assert.equal(html.includes('SANDBOX_CONSOLE'), true);
+  assert.equal(html.includes('SANDBOX_CONSOLE_CLEAR'), true);
+  assert.equal(html.includes('SANDBOX_INSPECT_SELECT'), true);
   assert.equal(html.includes('SANDBOX_EVAL'), true);
   assert.equal(html.includes('App ready'), true);
 });
@@ -109,4 +116,22 @@ export default function Widget() {
   assert.equal(svgHtml.includes('<circle cx="32" cy="32" r="24" fill="#22d3ee"/>'), true);
   assert.equal(svgHtml.includes('svg-stage'), true);
   assert.equal(svgHtml.includes('SANDBOX_CONSOLE'), true);
+});
+
+test('resolveSnippetTargetPath resolves React, SVG, CSS, JS, and HTML snippets accurately', () => {
+  const tsx = resolveSnippetTargetPath('export default function Card() { return <div>Hi</div>; }', 'tsx');
+  assert.equal(tsx.path, 'App.tsx');
+  assert.equal(tsx.language, 'typescript');
+
+  const svg = resolveSnippetTargetPath('<svg viewBox="0 0 10 10"></svg>');
+  assert.equal(svg.path, 'artifact.svg');
+  assert.equal(svg.language, 'svg');
+
+  const annotated = resolveSnippetTargetPath('<!-- filepath: dashboard.html -->\n<h1>Hi</h1>', 'html');
+  assert.equal(annotated.path, 'dashboard.html');
+  assert.equal(annotated.language, 'html');
+
+  const js = resolveSnippetTargetPath('console.log(42);', 'javascript');
+  assert.equal(js.path, 'app.js');
+  assert.equal(js.language, 'javascript');
 });

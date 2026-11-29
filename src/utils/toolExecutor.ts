@@ -80,6 +80,65 @@ export function safeEvaluateMath(expression: string): { success: boolean; result
   }
 }
 
+export function resolveSnippetTargetPath(
+  code: string,
+  language?: string,
+  preferredPath?: string
+): { path: string; language: ProjectFile['language'] } {
+  const trimmedCode = (code || '').trim();
+  const firstLine = trimmedCode.split('\n')[0] || '';
+  const fpMatch = firstLine.match(/(?:<!--|\/\/|\/\*|#)\s*filepath:\s*([^\s*>-]+)/i);
+  const resolvedPath = preferredPath?.trim() || fpMatch?.[1]?.trim();
+
+  const rawLang = (language || '').toLowerCase();
+  const inferLanguage = (pathStr: string): ProjectFile['language'] => {
+    const lower = pathStr.toLowerCase();
+    if (lower.endsWith('.css') || lower.endsWith('.scss')) return 'css';
+    if (lower.endsWith('.js') || lower.endsWith('.mjs')) return 'javascript';
+    if (lower.endsWith('.ts') || lower.endsWith('.tsx') || lower.endsWith('.jsx')) return 'typescript';
+    if (lower.endsWith('.svg')) return 'svg';
+    if (lower.endsWith('.py')) return 'python';
+    if (lower.endsWith('.json')) return 'json';
+    if (lower.endsWith('.md')) return 'markdown';
+    return 'html';
+  };
+
+  if (resolvedPath) {
+    return {
+      path: resolvedPath,
+      language: inferLanguage(resolvedPath),
+    };
+  }
+
+  const looksLikeSvg = /^<svg[\s>]/i.test(trimmedCode) || rawLang === 'svg';
+  if (looksLikeSvg) {
+    return { path: 'artifact.svg', language: 'svg' };
+  }
+
+  const looksLikeReact =
+    rawLang === 'tsx' ||
+    rawLang === 'jsx' ||
+    (/export\s+default\s+function|from\s+['"]react['"]|<[A-Z][A-Za-z0-9]*[\s/>]/.test(trimmedCode) &&
+      !trimmedCode.toLowerCase().includes('<!doctype html'));
+  if (looksLikeReact) {
+    return { path: 'App.tsx', language: 'typescript' };
+  }
+
+  if (rawLang === 'css' || rawLang === 'scss') {
+    return { path: 'styles.css', language: 'css' };
+  }
+
+  if (rawLang === 'js' || rawLang === 'javascript') {
+    return { path: 'app.js', language: 'javascript' };
+  }
+
+  if (rawLang === 'ts' || rawLang === 'typescript') {
+    return { path: 'App.tsx', language: 'typescript' };
+  }
+
+  return { path: 'index.html', language: 'html' };
+}
+
 export type PreviewRuntimeKind = 'svg' | 'react' | 'html';
 
 const isNonBrowserModule = (filePath: string) => {
@@ -147,14 +206,30 @@ const CONSOLE_BRIDGE_SCRIPT = `
 <script>
 (function() {
   const originalLog = console.log;
+  const originalInfo = console.info;
+  const originalDebug = console.debug;
   const originalWarn = console.warn;
   const originalError = console.error;
+  const originalClear = console.clear;
+
   function formatVal(a) {
     if (typeof a === 'string') return a;
     if (a instanceof Error) return a.stack || a.message;
-    try { return typeof a === 'object' ? JSON.stringify(a) : String(a); }
-    catch(e) { return String(a); }
+    if (typeof a === 'undefined') return 'undefined';
+    try {
+      const seen = new WeakSet();
+      return typeof a === 'object' && a !== null
+        ? JSON.stringify(a, function(_k, v) {
+            if (typeof v === 'object' && v !== null) {
+              if (seen.has(v)) return '[Circular]';
+              seen.add(v);
+            }
+            return v;
+          })
+        : String(a);
+    } catch(e) { return String(a); }
   }
+
   function sendLog(level, args) {
     try {
       window.parent.postMessage({
@@ -165,18 +240,117 @@ const CONSOLE_BRIDGE_SCRIPT = `
       }, '*');
     } catch(e) {}
   }
+
   console.log = function() { sendLog('log', arguments); originalLog.apply(console, arguments); };
+  console.info = function() { sendLog('log', arguments); originalInfo.apply(console, arguments); };
+  console.debug = function() { sendLog('log', arguments); originalDebug.apply(console, arguments); };
   console.warn = function() { sendLog('warn', arguments); originalWarn.apply(console, arguments); };
   console.error = function() { sendLog('error', arguments); originalError.apply(console, arguments); };
-  window.onerror = function(msg, url, line) {
-    sendLog('error', ['Uncaught exception: ' + msg + (line ? ' at line ' + line : '')]);
+  console.clear = function() {
+    try {
+      window.parent.postMessage({ type: 'SANDBOX_CONSOLE_CLEAR', timestamp: Date.now() }, '*');
+    } catch(e) {}
+    if (originalClear) originalClear.apply(console, arguments);
+  };
+
+  window.onerror = function(msg, _url, line, col) {
+    var loc = line ? (' at line ' + line + (col ? ':' + col : '')) : '';
+    sendLog('error', ['Uncaught exception: ' + msg + loc]);
   };
   window.addEventListener('unhandledrejection', function(event) {
     var reason = event && event.reason;
     sendLog('error', ['Unhandled rejection: ' + formatVal(reason)]);
   });
+
+  // Real DOM Inspect Mode bridge inside isolated iframe
+  var inspectEnabled = false;
+  var hoverEl = null;
+  var inspectStyleEl = null;
+
+  function ensureInspectStyle() {
+    if (inspectStyleEl) return;
+    inspectStyleEl = document.createElement('style');
+    inspectStyleEl.id = 'mercury-inspect-style';
+    inspectStyleEl.textContent = '[data-mercury-hover="true"] { outline: 2px dashed #22d3ee !important; outline-offset: 2px !important; cursor: crosshair !important; }';
+    (document.head || document.documentElement).appendChild(inspectStyleEl);
+  }
+
+  document.addEventListener('mouseover', function(ev) {
+    if (!inspectEnabled) return;
+    var target = ev.target;
+    if (!target || !(target instanceof Element)) return;
+    if (hoverEl && hoverEl !== target) hoverEl.removeAttribute('data-mercury-hover');
+    hoverEl = target;
+    target.setAttribute('data-mercury-hover', 'true');
+  }, true);
+
+  document.addEventListener('mouseout', function(ev) {
+    if (!inspectEnabled) return;
+    var target = ev.target;
+    if (target && target instanceof Element) target.removeAttribute('data-mercury-hover');
+  }, true);
+
+  document.addEventListener('click', function(ev) {
+    if (!inspectEnabled) return;
+    var target = ev.target;
+    if (!target || !(target instanceof Element)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    var rect = target.getBoundingClientRect();
+    var tag = target.tagName.toLowerCase();
+    if (target.id) tag += '#' + target.id;
+    var classes = typeof target.className === 'string' ? target.className.trim() : '';
+    var text = (target.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 120);
+    window.parent.postMessage({
+      type: 'SANDBOX_INSPECT_SELECT',
+      element: {
+        tag: tag,
+        classes: classes || '(no classes)',
+        text: text || '(empty)',
+        dimensions: Math.round(rect.width) + 'px × ' + Math.round(rect.height) + 'px'
+      }
+    }, '*');
+  }, true);
+
+  function applyVisualTweaks(accent, padding) {
+    var accentMap = {
+      cyan: '#22d3ee',
+      amber: '#fbbf24',
+      emerald: '#34d399',
+      purple: '#c084fc'
+    };
+    var padMap = {
+      compact: '0.75rem',
+      normal: '1.25rem',
+      spacious: '2rem'
+    };
+    var styleEl = document.getElementById('mercury-visual-tweaks');
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = 'mercury-visual-tweaks';
+      (document.head || document.documentElement).appendChild(styleEl);
+    }
+    var hex = accentMap[accent] || '#22d3ee';
+    var pad = padMap[padding] || '1.25rem';
+    styleEl.textContent = ':root { --sandbox-accent: ' + hex + '; --sandbox-pad: ' + pad + '; } body { border-top: 2px solid ' + hex + '; }';
+  }
+
   window.addEventListener('message', function(event) {
-    if (!event || !event.data || event.data.type !== 'SANDBOX_EVAL') return;
+    if (!event || !event.data) return;
+    if (event.data.type === 'SANDBOX_SET_INSPECT') {
+      inspectEnabled = Boolean(event.data.enabled);
+      ensureInspectStyle();
+      if (!inspectEnabled && hoverEl) {
+        hoverEl.removeAttribute('data-mercury-hover');
+        hoverEl = null;
+      }
+      return;
+    }
+    if (event.data.type === 'SANDBOX_SET_VISUAL_TWEAKS') {
+      applyVisualTweaks(event.data.accent, event.data.padding);
+      return;
+    }
+    if (event.data.type !== 'SANDBOX_EVAL') return;
     var code = String(event.data.code || '');
     if (!code.trim()) return;
     try {
@@ -391,8 +565,7 @@ ${transpiledSource}
   // HTML + CSS + JavaScript mode
   const htmlFile =
     files.find((f) => f.path === entryPath && (f.path.endsWith('.html') || f.path.endsWith('.htm'))) ||
-    files.find((f) => f.path.endsWith('.html') || f.name === 'index.html') ||
-    files[0];
+    files.find((f) => f.path.endsWith('.html') || f.name === 'index.html');
 
   const clientJsFiles = files.filter(
     (f) =>
@@ -401,9 +574,11 @@ ${transpiledSource}
       !isNonBrowserModule(f.path)
   );
 
-  let baseHtml = htmlFile ? htmlFile.content : '<div class="p-8 text-center text-slate-500">No HTML file provided</div>';
+  let baseHtml = htmlFile
+    ? htmlFile.content
+    : '<div class="p-8 text-center text-slate-400 font-mono text-sm">Isolated Sandbox Ready</div>';
 
-  if (!baseHtml.includes('<html') && !baseHtml.includes('<!DOCTYPE') && !baseHtml.includes('<body')) {
+  if (!/<html[\s>]/i.test(baseHtml) && !/<!DOCTYPE/i.test(baseHtml) && !/<body[\s>]/i.test(baseHtml)) {
     baseHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -420,23 +595,32 @@ ${transpiledSource}
 </html>`;
   } else {
     if (!baseHtml.includes('tailwindcss')) {
-      baseHtml = baseHtml.replace('<head>', '<head>\n  <script src="https://cdn.tailwindcss.com"></script>');
+      baseHtml = baseHtml.replace(/<head([^>]*)>/i, '<head$1>\n  <script src="https://cdn.tailwindcss.com"></script>');
     }
   }
 
   if (cssFiles.length > 0) {
-    baseHtml = baseHtml.replace('</head>', `<style>\n${combinedCss}\n</style>\n</head>`);
+    baseHtml = baseHtml.replace(/<\/head>/i, `<style>\n${combinedCss}\n</style>\n</head>`);
   }
 
-  baseHtml = baseHtml.replace('<head>', `<head>${CONSOLE_BRIDGE_SCRIPT}`);
+  if (/<head([^>]*)>/i.test(baseHtml)) {
+    baseHtml = baseHtml.replace(/<head([^>]*)>/i, `<head$1>${CONSOLE_BRIDGE_SCRIPT}`);
+  } else {
+    baseHtml = `${CONSOLE_BRIDGE_SCRIPT}\n${baseHtml}`;
+  }
 
   if (clientJsFiles.length > 0) {
     for (const j of clientJsFiles) {
       const hasModules = j.content.includes('import ') || j.content.includes('export ');
+      const safeJs = j.content.replace(/<\/script>/gi, '<\\/script>');
       const scriptTag = hasModules
-        ? `<script type="module">\n// ${j.name}\n${j.content}\n</script>`
-        : `<script>\n// ${j.name}\n${j.content}\n</script>`;
-      baseHtml = baseHtml.replace('</body>', `${scriptTag}\n</body>`);
+        ? `<script type="module">\n// ${j.name}\n${safeJs}\n</script>`
+        : `<script>\n// ${j.name}\n${safeJs}\n</script>`;
+      if (/<\/body>/i.test(baseHtml)) {
+        baseHtml = baseHtml.replace(/<\/body>/i, `${scriptTag}\n</body>`);
+      } else {
+        baseHtml += `\n${scriptTag}`;
+      }
     }
   }
 

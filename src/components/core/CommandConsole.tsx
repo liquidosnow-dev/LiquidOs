@@ -10,12 +10,12 @@ import {
   Zap,
   Square,
   History,
-  Database,
+  FileCode2,
 } from 'lucide-react';
 import { ChatMessage, ProjectFile } from '../../types';
 import { CloudSandboxSpecs, CloudflareBindings } from '../../types/sandbox';
 import { executeTerminalCommand } from '../../utils/sandboxEngine';
-import { safeEvaluateMath } from '../../utils/toolExecutor';
+import { extractFilesFromResponse, safeEvaluateMath } from '../../utils/toolExecutor';
 import { ToolCallCard } from '../ToolCallCard';
 
 interface ConsoleDirectEntry {
@@ -40,6 +40,7 @@ interface CommandConsoleProps {
   autonomousStatus: string | null;
   onStopAutonomousLoop: () => void;
   onOpenPreviewSplit: () => void;
+  onRunSnippetInCanvas?: (code: string, language?: string, filepath?: string) => void;
   onApplyAllFiles: (files: { path: string; content: string }[]) => void;
   externalPrompt?: string;
   onClearExternalPrompt?: () => void;
@@ -67,6 +68,7 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
   autonomousStatus,
   onStopAutonomousLoop,
   onOpenPreviewSplit,
+  onRunSnippetInCanvas,
   externalPrompt,
   onClearExternalPrompt,
   focusNonce,
@@ -292,8 +294,9 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
           </button>
           <button
             type="button"
+            data-testid="console-split-preview-btn"
             onClick={onOpenPreviewSplit}
-            className="mercury-press px-2.5 py-1 rounded-lg text-[11px] font-medium border border-slate-300/20 bg-slate-900/75 text-slate-200 hover:border-cyan-400/45 flex items-center gap-1 cursor-pointer"
+            className="mercury-press px-2.5 py-1 rounded-lg text-[11px] font-medium border border-slate-300/20 bg-slate-900/75 text-slate-200 hover:border-cyan-400/45 flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             <Columns2 className="w-3 h-3 text-cyan-300" />
             <span>Split Preview</span>
@@ -339,33 +342,61 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
             ))
           )
         ) : (
-          recentMessages.map((msg) => (
-            <div
-              key={msg.id}
-              className={`rounded-xl px-3 py-2 text-xs border ${
-                msg.sender === 'user'
-                  ? 'bg-cyan-950/30 border-cyan-500/25 text-cyan-50 ml-8'
-                  : 'bg-slate-950/75 border-slate-300/15 text-slate-200 mr-4'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400 mb-1">
-                <span className="font-semibold text-slate-300">
-                  {msg.sender === 'user' ? 'Operator' : msg.model || 'Liquid AI'}
-                </span>
-                <span>{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-              </div>
-              <div className="whitespace-pre-wrap break-words leading-relaxed line-clamp-4">
-                {msg.content}
-              </div>
-              {msg.toolCalls && msg.toolCalls.length > 0 && (
-                <div className="mt-2 space-y-1">
-                  {msg.toolCalls.slice(0, 2).map((tc) => (
-                    <ToolCallCard key={tc.id} toolCall={tc} />
-                  ))}
+          recentMessages.map((msg) => {
+            const extracted = msg.sender === 'assistant' ? extractFilesFromResponse(msg.content).files : [];
+            return (
+              <div
+                key={msg.id}
+                className={`rounded-xl px-3 py-2 text-xs border ${
+                  msg.sender === 'user'
+                    ? 'bg-cyan-950/30 border-cyan-500/25 text-cyan-50 ml-8'
+                    : 'bg-slate-950/75 border-slate-300/15 text-slate-200 mr-4'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400 mb-1">
+                  <span className="font-semibold text-slate-300">
+                    {msg.sender === 'user' ? 'Operator' : msg.model || 'Liquid AI'}
+                  </span>
+                  <span className="tabular-nums">
+                    {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
                 </div>
-              )}
-            </div>
-          ))
+                <div className="whitespace-pre-wrap break-words leading-relaxed line-clamp-4">
+                  {msg.content}
+                </div>
+                {extracted.length > 0 && (
+                  <div className="mt-2 pt-2 border-t border-white/10 flex flex-wrap items-center gap-1.5">
+                    {extracted.slice(0, 3).map((snippet, idx) => (
+                      <button
+                        key={`${msg.id}_snip_${idx}`}
+                        type="button"
+                        onClick={() => {
+                          if (onRunSnippetInCanvas) {
+                            onRunSnippetInCanvas(snippet.content, snippet.language, snippet.path);
+                          } else {
+                            onOpenPreviewSplit();
+                          }
+                        }}
+                        className="mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-[11px] font-mono text-cyan-100 cursor-pointer whitespace-nowrap"
+                        title={`Load ${snippet.path} into Split-Screen Isolated Sandbox`}
+                      >
+                        <Play className="w-3 h-3 text-cyan-300" />
+                        <FileCode2 className="w-3 h-3 text-slate-300" />
+                        <span>Run {snippet.path}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {msg.toolCalls && msg.toolCalls.length > 0 && (
+                  <div className="mt-2 space-y-1">
+                    {msg.toolCalls.slice(0, 2).map((tc) => (
+                      <ToolCallCard key={tc.id} toolCall={tc} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })
         )}
 
         {(isLoading || directRunning) && (

@@ -10,7 +10,7 @@ import { useAssistantSentiment } from './hooks/useAssistantSentiment';
 import { hydrateVectorVault, similaritySearch } from './services/vectorStore';
 import { generateDeterministicEmbedding } from './services/snapshotPipeline';
 import { createCommit, rollbackToCommit, verifyCommitIntegrity } from './utils/versionControl';
-import { extractFilesFromResponse, safeEvaluateMath } from './utils/toolExecutor';
+import { extractFilesFromResponse, resolveSnippetTargetPath, safeEvaluateMath } from './utils/toolExecutor';
 import { runCodexPuterChat } from './utils/codexToolEngine';
 import {
   DEFAULT_EDGE_RIPPLE_INTENSITY,
@@ -90,6 +90,7 @@ import { OfflineIndicator } from './components/PWAInstallButton';
 import { SystemStatus } from './components/core/SystemStatus';
 import { SpatialNavigation } from './components/core/SpatialNavigation';
 import { NavigationDock } from './components/navigation/NavigationDock';
+import { LiquidBackdrop } from './components/ui/LiquidBackdrop';
 import {
   ProjectBriefStatus,
   SpatialNavigationState,
@@ -276,7 +277,7 @@ export default function App() {
   const [activeTemplateId, setActiveTemplateId] = useState<string>(defaultTemplate.id);
 
   // 2. Navigation, Spatial Core & Workbench Overlay State
-  const [rightPanelTab, setRightPanelTab] = useState<WorkspaceTabType>('preview');
+  const [rightPanelTab, setRightPanelTab] = useState<WorkspaceTabType>('split');
   const [spatialState, setSpatialState] = useState<SpatialNavigationState>(() =>
     createInitialSpatialState()
   );
@@ -1762,10 +1763,36 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
     return { ok: true, commitHash: outcome.commit.hash };
   };
 
-  // Apply code to a specific file
+  // Apply code to a specific file (upsert if not yet in workspace) and open Split Canvas
   const handleApplyToFile = (filepath: string, code: string) => {
-    handleUpdateFile(filepath, code);
-    setRightPanelTab('preview');
+    setProject((prev) => {
+      const exists = prev.files.some((f) => f.path === filepath || f.name === filepath);
+      const updatedFiles = exists
+        ? prev.files.map((f) =>
+            f.path === filepath || f.name === filepath
+              ? { ...f, content: code, lastModified: Date.now() }
+              : f
+          )
+        : [
+            ...prev.files,
+            {
+              name: filepath.split('/').pop() || filepath,
+              path: filepath,
+              language: inferLanguageFromPath(filepath),
+              content: code,
+              lastModified: Date.now(),
+            },
+          ];
+      return {
+        ...prev,
+        files: updatedFiles,
+        updatedAt: Date.now(),
+      };
+    });
+    setActiveFilePath(filepath);
+    setLastModifiedFile({ path: filepath, action: 'apply', timestamp: Date.now() });
+    setRightPanelTab('split');
+    setWorkbenchOpen(true);
   };
 
   // Apply all extracted or tool-created files to workspace
@@ -1810,15 +1837,42 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
       action: 'apply',
       timestamp: Date.now(),
     });
-    setRightPanelTab((current) => (current === 'split' ? 'split' : 'preview'));
+    setRightPanelTab((current) => (current === 'preview' ? 'preview' : 'split'));
   };
 
-  // Run snippet directly in Canvas
-  const handleRunInCanvas = (code?: string) => {
+  // Run model snippet or workspace code directly in Split-Screen Live Preview Canvas
+  const handleRunInCanvas = (code?: string, language?: string, filepath?: string) => {
     if (code) {
-      handleUpdateFile('index.html', code);
+      const target = resolveSnippetTargetPath(code, language, filepath);
+      setProject((prev) => {
+        const exists = prev.files.some((f) => f.path === target.path);
+        const updatedFiles = exists
+          ? prev.files.map((f) =>
+              f.path === target.path
+                ? { ...f, content: code, language: target.language, lastModified: Date.now() }
+                : f
+            )
+          : [
+              ...prev.files,
+              {
+                name: target.path.split('/').pop() || target.path,
+                path: target.path,
+                language: target.language,
+                content: code,
+                lastModified: Date.now(),
+              },
+            ];
+        return {
+          ...prev,
+          files: updatedFiles,
+          updatedAt: Date.now(),
+        };
+      });
+      setActiveFilePath(target.path);
+      setLastModifiedFile({ path: target.path, action: 'run_snippet', timestamp: Date.now() });
     }
-    setRightPanelTab('preview');
+    setRightPanelTab('split');
+    setWorkbenchOpen(true);
   };
 
   // Handle Commit creation
@@ -2368,54 +2422,40 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
 
   return (
     <div className="relative flex flex-col h-full w-full los-obsidian-stage text-slate-100 overflow-hidden font-sans">
-      {/* Phase 3: GALATICAL3xGlass Dynamic Ambient Backdrop Lighting Orbs */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
-        <div
-          className="galactic-orb absolute -top-36 -left-36 w-[520px] h-[520px] rounded-full opacity-25 blur-[130px]"
-          style={{
-            background: 'radial-gradient(circle, rgba(34,211,238,0.6) 0%, rgba(14,165,233,0.18) 55%, transparent 75%)',
-          }}
-        />
-        <div
-          className="galactic-orb absolute top-1/3 left-1/3 w-[560px] h-[560px] rounded-full opacity-20 blur-[140px]"
-          style={{
-            animationDelay: '-8s',
-            background: 'radial-gradient(circle, rgba(59,130,246,0.55) 0%, rgba(99,102,241,0.2) 55%, transparent 75%)',
-          }}
-        />
-        <div
-          className="galactic-orb absolute -bottom-40 -right-28 w-[540px] h-[540px] rounded-full opacity-25 blur-[140px]"
-          style={{
-            animationDelay: '-15s',
-            background: 'radial-gradient(circle, rgba(147,51,235,0.55) 0%, rgba(168,85,247,0.18) 55%, transparent 75%)',
-          }}
-        />
-      </div>
+      {/* Chromatic Liquid-Glass Aurora Ribbons & Obsidian Backdrop */}
+      <LiquidBackdrop />
 
-      {/* Top SystemStatus Bar (Brand, Sovereign Plate, Model Selector, Security Status, Tabular Clock) */}
+      {/* Top SystemStatus Floating Ribbon */}
       <SystemStatus
         selectedModel={selectedModel}
         availableModels={AVAILABLE_MODELS}
         onSelectModel={setSelectedModel}
         controlPlaneState={controlPlaneState}
         activeDirection={spatialState.activeDirection}
+        activeFilesCount={project.files.length}
         onGoHome={() => {
           setWorkbenchOpen(false);
           setSpatialState((prev) => transitionSpatialDirection(prev, 'HOME', Date.now(), 0));
+        }}
+        onNavigateDirection={(dir) => {
+          setWorkbenchOpen(false);
+          setSpatialState((prev) => transitionSpatialDirection(prev, dir, Date.now(), 0));
         }}
         onOpenSecurity={() => setIsSecurityOpen(true)}
         onOpenDeploy={() => setIsDeployOpen(true)}
         onOpenVersionControl={() => setIsVersionControlOpen(true)}
         onOpenModelAllowlist={() => setIsModelAllowlistOpen(true)}
+        onOpenSplitCanvas={() => handleOpenWorkbenchTab('split')}
       />
 
-      {/* Primary Directional Spatial Command Stage (Central AI Fixed Anchor + 4 Cardinal Panels) */}
+      {/* Primary Directional Spatial Command Stage (Bento Matrix + Central AI Anchor + 4 Cardinal Panels) */}
       <SpatialNavigation
         spatialState={spatialState}
         setSpatialState={setSpatialState}
         workbenchOpen={workbenchOpen}
         onOpenWorkbench={handleOpenWorkbenchTab}
         selectedModel={selectedModel}
+        availableModels={AVAILABLE_MODELS}
         selectedPersona={selectedPersona}
         onSelectPersona={setSelectedPersona}
         isLoading={isLoading}
@@ -2439,11 +2479,14 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
         messages={messages}
         onSendMessage={handleSendMessage}
         onApplyAllFiles={handleApplyAllFiles}
+        onRunSnippetInCanvas={handleRunInCanvas}
         auditLedger={auditLedger}
         externalPrompt={externalPrompt}
         onClearExternalPrompt={() => setExternalPrompt(undefined)}
         consoleFocusNonce={consoleFocusNonce}
         onBumpConsoleFocus={() => setConsoleFocusNonce((n) => n + 1)}
+        onOpenSecurity={() => setIsSecurityOpen(true)}
+        onOpenModelAllowlist={() => setIsModelAllowlistOpen(true)}
       />
 
       {/* Full Tabbed Workbench Overlay Sheet (Preview, Code, On-Device FS, Contract, Testing, Terminal, Settings, Publish, Modals) */}
@@ -2452,7 +2495,7 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
           role="dialog"
           aria-modal="true"
           aria-label="Liquid OS Workspace Workbench"
-          className="fixed inset-x-0 top-14 bottom-16 z-45 bg-[#04070f]/95 backdrop-blur-2xl border-y border-slate-200/15 flex flex-col overflow-hidden animate-fade-in"
+          className="fixed inset-x-0 top-[58px] bottom-14 z-45 bg-[#04070f]/95 backdrop-blur-2xl border-y border-slate-200/15 flex flex-col overflow-hidden animate-fade-in"
         >
           {/* Workbench Return & System Tools Header */}
           <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-2 border-b border-slate-200/15 bg-slate-950/75">
