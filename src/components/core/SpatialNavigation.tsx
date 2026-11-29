@@ -30,6 +30,7 @@ import { SystemTelemetry } from '../panels/SystemTelemetry';
 import { ProjectWorkspace } from '../panels/ProjectWorkspace';
 import { ToolLibrary } from '../panels/ToolLibrary';
 import { BentoCommandMatrix } from '../panels/BentoCommandMatrix';
+import type { EcosystemPillarId } from '../../utils/realistEcosystem';
 
 interface SpatialNavigationProps {
   spatialState: SpatialNavigationState;
@@ -88,6 +89,7 @@ interface SpatialNavigationProps {
   onBumpConsoleFocus: () => void;
   onOpenSecurity: () => void;
   onOpenModelAllowlist: () => void;
+  onOpenRealistSuite?: (pillar?: EcosystemPillarId) => void;
 }
 
 export const SpatialNavigation: React.FC<SpatialNavigationProps> = ({
@@ -126,6 +128,7 @@ export const SpatialNavigation: React.FC<SpatialNavigationProps> = ({
   onBumpConsoleFocus,
   onOpenSecurity,
   onOpenModelAllowlist,
+  onOpenRealistSuite,
 }) => {
   const { navigate, toggleDirection, goHome, goBack } = useSpatialController(
     spatialState,
@@ -175,7 +178,7 @@ export const SpatialNavigation: React.FC<SpatialNavigationProps> = ({
         data-testid="spatial-nav-north"
         aria-label={activeDir === 'NORTH' ? 'Close Telemetry' : 'Expand North System Telemetry'}
         onClick={() => toggleDirection('NORTH')}
-        className={`mercury-press hidden lg:flex items-center justify-center w-9 h-7 rounded-full border absolute left-1/2 -translate-x-1/2 top-1.5 z-[35] cursor-pointer transition-all ${
+        className={`mercury-press hidden lg:flex items-center justify-center w-9 h-6 rounded-full border absolute left-1/2 -translate-x-1/2 top-1 z-[35] cursor-pointer transition-all ${
           activeDir === 'NORTH'
             ? 'bg-cyan-500/25 border-cyan-300/60 text-cyan-100'
             : 'bg-slate-950/75 border-cyan-400/35 text-cyan-300 hover:border-cyan-300/70'
@@ -189,7 +192,7 @@ export const SpatialNavigation: React.FC<SpatialNavigationProps> = ({
         data-testid="spatial-nav-south"
         aria-label={activeDir === 'SOUTH' ? 'Close Console' : 'Expand South Command Console'}
         onClick={() => toggleDirection('SOUTH')}
-        className={`mercury-press hidden lg:flex items-center justify-center w-9 h-7 rounded-full border absolute left-1/2 -translate-x-1/2 bottom-1.5 z-[35] cursor-pointer transition-all ${
+        className={`mercury-press hidden lg:flex items-center justify-center w-9 h-6 rounded-full border absolute left-1/2 -translate-x-1/2 bottom-1 z-[35] cursor-pointer transition-all ${
           activeDir === 'SOUTH'
             ? 'bg-cyan-500/25 border-cyan-300/60 text-cyan-100'
             : 'bg-slate-950/75 border-cyan-400/35 text-cyan-300 hover:border-cyan-300/70'
@@ -273,6 +276,7 @@ export const SpatialNavigation: React.FC<SpatialNavigationProps> = ({
           onOpenWorkbench={onOpenWorkbench}
           onOpenSecurity={onOpenSecurity}
           onOpenModelAllowlist={onOpenModelAllowlist}
+          onOpenRealistSuite={onOpenRealistSuite}
           onSendConsolePrompt={handlePromptLaunch}
           onFocusConsole={onBumpConsoleFocus}
         />

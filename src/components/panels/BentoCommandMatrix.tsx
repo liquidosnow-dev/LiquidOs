@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   TrendingUp,
-  FileText,
   Calendar,
   Activity,
   Lightbulb,
@@ -10,11 +9,8 @@ import {
   ShieldCheck,
   Clock,
   Box,
-  Search,
   PenTool,
   BarChart2,
-  Settings as SettingsIcon,
-  Share2,
   Sparkles,
   Bot,
   Zap,
@@ -25,11 +21,15 @@ import {
   ArrowDown,
   Minus,
   GitCommit,
+  Building2,
+  Film,
+  Globe2,
 } from 'lucide-react';
 import { AuditLedgerEntry, ChatMessage, Commit, ModelOption, Project } from '../../types';
 import { CloudSandboxSpecs } from '../../types/sandbox';
 import { ControlPlaneState } from '../../utils/ingestionControlPlane';
 import { SpatialDirection } from '../../utils/spatialNavigation';
+import { EcosystemPillarId, REALISTE_17_MARKETS } from '../../utils/realistEcosystem';
 import { WorkspaceTabType } from '../PreviewCanvas';
 import { GlassPanel } from '../ui/GlassPanel';
 
@@ -57,6 +57,7 @@ interface BentoCommandMatrixProps {
   onOpenWorkbench: (tab?: WorkspaceTabType) => void;
   onOpenSecurity: () => void;
   onOpenModelAllowlist: () => void;
+  onOpenRealistSuite?: (pillar?: EcosystemPillarId) => void;
   onSendConsolePrompt: (prompt: string) => void;
   onFocusConsole: () => void;
 }
@@ -149,6 +150,7 @@ export const BentoCommandMatrix: React.FC<BentoCommandMatrixProps> = ({
   onOpenWorkbench,
   onOpenSecurity,
   onOpenModelAllowlist,
+  onOpenRealistSuite,
   onSendConsolePrompt,
   onFocusConsole,
 }) => {
@@ -159,7 +161,8 @@ export const BentoCommandMatrix: React.FC<BentoCommandMatrixProps> = ({
     user: true,
     load: true,
   });
-  const [selectedGeoHubId, setSelectedGeoHubId] = useState<string>('eu-west');
+  const [showRealisteMarkets, setShowRealisteMarkets] = useState<boolean>(true);
+  const [selectedGeoHubId, setSelectedGeoHubId] = useState<string>('realiste-UAE');
   const [forecastHoverIdx, setForecastHoverIdx] = useState<number | null>(null);
 
   const [telemetry, setTelemetry] = useState({
@@ -321,8 +324,7 @@ export const BentoCommandMatrix: React.FC<BentoCommandMatrixProps> = ({
       });
     }
 
-    const sorted = items.sort((a, b) => b.timestamp - a.timestamp);
-    if (sorted.length < 5) {
+    if (items.length < 4) {
       const now = Date.now();
       const baseline: typeof items = [
         {
@@ -347,19 +349,19 @@ export const BentoCommandMatrix: React.FC<BentoCommandMatrixProps> = ({
           kind: 'audit',
         },
         {
-          id: 'sys_model_bound',
-          title: `${selectedModel.name} orchestrator bound`,
-          subtitle: `${selectedPersona} profile active`,
+          id: 'sys_realiste_ready',
+          title: `Realist Ecosystem (${REALISTE_17_MARKETS.length} Realiste Markets)`,
+          subtitle: `realist.ai · realiste.ai · realisticai.io Ready`,
           timestamp: now - 420_000,
           kind: 'chat',
         },
       ];
       for (const b of baseline) {
-        if (sorted.length >= 5) break;
-        sorted.push(b);
+        if (items.length >= 5) break;
+        items.push(b);
       }
     }
-    return sorted;
+    return items.sort((a, b) => b.timestamp - a.timestamp);
   }, [
     auditLedger,
     project.commits,
@@ -374,6 +376,10 @@ export const BentoCommandMatrix: React.FC<BentoCommandMatrixProps> = ({
     specs.ramGb,
   ]);
 
+  const selectedRealisteMarket = selectedGeoHubId.startsWith('realiste-')
+    ? REALISTE_17_MARKETS.find((m) => `realiste-${m.country}` === selectedGeoHubId) || null
+    : null;
+
   const selectedGeoHub =
     GEO_HUB_NODES.find((h) => h.id === selectedGeoHubId) || GEO_HUB_NODES[3];
 
@@ -387,29 +393,36 @@ export const BentoCommandMatrix: React.FC<BentoCommandMatrixProps> = ({
 
   const promptShortcuts = [
     {
-      label: 'Analyze global market trends',
-      icon: <TrendingUp className="w-3.5 h-3.5 text-cyan-300" />,
+      label: 'Realist AI · Free Tech Checkup & Guardrails',
+      icon: <Cpu className="w-3.5 h-3.5 text-emerald-300" />,
       onClick: () =>
-        onSendConsolePrompt('Analyze current project architecture, telemetry load, and global edge readiness.'),
+        onOpenRealistSuite
+          ? onOpenRealistSuite('realist_ai')
+          : onSendConsolePrompt('Run a Realist AI engineering tech checkup and GCP/AI spend guardrail audit.'),
     },
     {
-      label: 'Summarize my latest research',
-      icon: <FileText className="w-3.5 h-3.5 text-emerald-300" />,
+      label: 'Realiste · 17-Country Real Estate OS (AED / SAR / JPY)',
+      icon: <Building2 className="w-3.5 h-3.5 text-cyan-300" />,
       onClick: () =>
-        onSendConsolePrompt('Summarize the active workspace files and AN-EVC-001 contract guarantees.'),
+        onOpenRealistSuite
+          ? onOpenRealistSuite('realiste')
+          : onSendConsolePrompt('Generate a Realiste feasibility study and credit memo across MENA and APAC.'),
     },
     {
-      label: 'Optimize my schedule',
-      icon: <Calendar className="w-3.5 h-3.5 text-sky-300" />,
-      onClick: () => onNavigate('WEST'),
+      label: 'Realistic AI · Media Studio (Seedream 5.5 · Veo 3.1)',
+      icon: <Film className="w-3.5 h-3.5 text-rose-300" />,
+      onClick: () =>
+        onOpenRealistSuite
+          ? onOpenRealistSuite('realistic_ai')
+          : onSendConsolePrompt('Configure a Realistic AI Seedream 5.5 / Veo 3.1 photorealistic pipeline.'),
     },
     {
-      label: 'Check system health',
+      label: 'Check system health & telemetry',
       icon: <Activity className="w-3.5 h-3.5 text-teal-300" />,
       onClick: () => onNavigate('NORTH'),
     },
     {
-      label: 'Explore creative ideas',
+      label: 'Open Split-Screen Live Preview Canvas',
       icon: <Lightbulb className="w-3.5 h-3.5 text-amber-300" />,
       onClick: () => onOpenWorkbench('split'),
     },
@@ -480,9 +493,12 @@ export const BentoCommandMatrix: React.FC<BentoCommandMatrixProps> = ({
 
   return (
     <>
-      <div className="h-full w-full max-w-[1480px] mx-auto px-3 sm:px-6 lg:px-10 py-3 lg:py-4 flex flex-col min-h-0">
+      <div className="h-full w-full max-w-[1480px] mx-auto px-3 sm:px-6 lg:px-11 py-3 lg:py-8 flex flex-col min-h-0">
         {/* Responsive 3-Row Sculpted Bento Grid matching the totality of IMG_0175_87a45592.jpeg */}
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[1.2fr_1fr_0.84fr] gap-3">
+        <div
+          data-testid="bento-command-matrix"
+          className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[1.2fr_1fr_0.84fr] gap-3"
+        >
           {/* ================= ROW 1, COL 1: ASSISTANT GREETING & PROMPTS ================= */}
           <GlassPanel
             elevated
@@ -928,11 +944,19 @@ export const BentoCommandMatrix: React.FC<BentoCommandMatrixProps> = ({
           >
             <div className="flex flex-col h-full justify-between gap-1.5">
               <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-mono text-slate-300 tabular-nums truncate">
-                  {selectedGeoHub.label}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => onOpenRealistSuite?.('realiste')}
+                  className="font-mono text-slate-200 hover:text-cyan-200 tabular-nums truncate cursor-pointer text-left"
+                >
+                  {selectedRealisteMarket
+                    ? `${selectedRealisteMarket.city}, ${selectedRealisteMarket.country} · ${selectedRealisteMarket.currency}`
+                    : selectedGeoHub.label}
+                </button>
                 <span className="font-mono text-emerald-300 tabular-nums whitespace-nowrap shrink-0">
-                  {selectedGeoHub.latencyMs} ms · {selectedGeoHub.activeStreams} streams
+                  {selectedRealisteMarket
+                    ? `Cap ${selectedRealisteMarket.benchmarkCapRatePct}% · IRR ${selectedRealisteMarket.targetIrrPct}%`
+                    : `${selectedGeoHub.latencyMs} ms · ${selectedGeoHub.activeStreams} streams`}
                 </span>
               </div>
 
@@ -1082,6 +1106,36 @@ export const BentoCommandMatrix: React.FC<BentoCommandMatrixProps> = ({
                       </g>
                     );
                   })}
+
+                  {/* 17 Realiste Operating Markets (Middle East, Asia, Africa) */}
+                  {showRealisteMarkets &&
+                    REALISTE_17_MARKETS.map((market) => {
+                      const marketId = `realiste-${market.country}`;
+                      const isSelected = selectedGeoHubId === marketId;
+                      return (
+                        <g
+                          key={marketId}
+                          className="cursor-pointer"
+                          onClick={() => setSelectedGeoHubId(marketId)}
+                        >
+                          <circle
+                            cx={market.mapX}
+                            cy={market.mapY}
+                            r={isSelected ? 7.5 : 4.2}
+                            fill="#22d3ee"
+                            fillOpacity={isSelected ? 0.32 : 0.16}
+                          />
+                          <circle
+                            cx={market.mapX}
+                            cy={market.mapY}
+                            r={isSelected ? 3.1 : 1.9}
+                            fill="#22d3ee"
+                            stroke="#ffffff"
+                            strokeWidth={isSelected ? 1 : 0.4}
+                          />
+                        </g>
+                      );
+                    })}
                 </svg>
               </div>
 
@@ -1099,13 +1153,13 @@ export const BentoCommandMatrix: React.FC<BentoCommandMatrixProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => toggleGeoLayer('user')}
+                  onClick={() => setShowRealisteMarkets((prev) => !prev)}
                   className={`inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-opacity ${
-                    activeLayers.user ? 'text-slate-100 opacity-100' : 'text-slate-500 opacity-50'
+                    showRealisteMarkets ? 'text-cyan-200 opacity-100' : 'text-slate-500 opacity-50'
                   }`}
                 >
-                  <span className="w-2 h-2 rounded-full bg-amber-300" />
-                  <span>User Activity</span>
+                  <span className="w-2 h-2 rounded-full bg-cyan-400" />
+                  <span>Realiste 17</span>
                 </button>
                 <button
                   type="button"
@@ -1309,8 +1363,8 @@ export const BentoCommandMatrix: React.FC<BentoCommandMatrixProps> = ({
                 </button>
               </div>
 
-              <ul className="flex-1 flex flex-col justify-between gap-1 overflow-hidden">
-                {activityItems.slice(0, 5).map((item) => (
+              <ul className="flex-1 flex flex-col justify-start gap-1.5 overflow-hidden">
+                {activityItems.slice(0, 4).map((item) => (
                   <li key={item.id}>
                     <button
                       type="button"
@@ -1591,14 +1645,32 @@ export const BentoCommandMatrix: React.FC<BentoCommandMatrixProps> = ({
               <div className="grid grid-cols-3 gap-2 flex-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    onNavigate('SOUTH');
-                    onFocusConsole();
-                  }}
+                  data-testid="quicktool-realist-ai"
+                  onClick={() => onOpenRealistSuite?.('realist_ai')}
+                  className="mercury-press flex flex-col items-center justify-center gap-1 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-200/15 hover:border-emerald-300/45 py-2 px-1 cursor-pointer"
+                >
+                  <Cpu className="w-4 h-4 text-emerald-300" />
+                  <span className="text-[11px] font-medium text-slate-200 whitespace-nowrap">Realist AI</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="quicktool-realiste"
+                  onClick={() => onOpenRealistSuite?.('realiste')}
                   className="mercury-press flex flex-col items-center justify-center gap-1 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-200/15 hover:border-cyan-300/45 py-2 px-1 cursor-pointer"
                 >
-                  <Search className="w-4 h-4 text-slate-100" />
-                  <span className="text-[11px] font-medium text-slate-200 whitespace-nowrap">Research</span>
+                  <Globe2 className="w-4 h-4 text-cyan-300" />
+                  <span className="text-[11px] font-medium text-slate-200 whitespace-nowrap">Realiste 17</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="quicktool-realistic-ai"
+                  onClick={() => onOpenRealistSuite?.('realistic_ai')}
+                  className="mercury-press flex flex-col items-center justify-center gap-1 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-200/15 hover:border-rose-300/45 py-2 px-1 cursor-pointer"
+                >
+                  <Film className="w-4 h-4 text-rose-300" />
+                  <span className="text-[11px] font-medium text-slate-200 whitespace-nowrap">Realistic AI</span>
                 </button>
 
                 <button
@@ -1606,17 +1678,8 @@ export const BentoCommandMatrix: React.FC<BentoCommandMatrixProps> = ({
                   onClick={() => onOpenWorkbench('split')}
                   className="mercury-press flex flex-col items-center justify-center gap-1 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-200/15 hover:border-cyan-300/45 py-2 px-1 cursor-pointer"
                 >
-                  <PenTool className="w-4 h-4 text-cyan-300" />
+                  <PenTool className="w-4 h-4 text-sky-300" />
                   <span className="text-[11px] font-medium text-slate-200 whitespace-nowrap">Create</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onOpenWorkbench('testing')}
-                  className="mercury-press flex flex-col items-center justify-center gap-1 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-200/15 hover:border-cyan-300/45 py-2 px-1 cursor-pointer"
-                >
-                  <BarChart2 className="w-4 h-4 text-emerald-300" />
-                  <span className="text-[11px] font-medium text-slate-200 whitespace-nowrap">Analyze</span>
                 </button>
 
                 <button
@@ -1624,26 +1687,17 @@ export const BentoCommandMatrix: React.FC<BentoCommandMatrixProps> = ({
                   onClick={() => onNavigate('WEST')}
                   className="mercury-press flex flex-col items-center justify-center gap-1 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-200/15 hover:border-cyan-300/45 py-2 px-1 cursor-pointer"
                 >
-                  <Calendar className="w-4 h-4 text-sky-300" />
+                  <Calendar className="w-4 h-4 text-indigo-300" />
                   <span className="text-[11px] font-medium text-slate-200 whitespace-nowrap">Plan</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => onNavigate('EAST')}
+                  onClick={() => onOpenWorkbench('testing')}
                   className="mercury-press flex flex-col items-center justify-center gap-1 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-200/15 hover:border-cyan-300/45 py-2 px-1 cursor-pointer"
                 >
-                  <SettingsIcon className="w-4 h-4 text-indigo-300" />
-                  <span className="text-[11px] font-medium text-slate-200 whitespace-nowrap">Automate</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onOpenWorkbench('files')}
-                  className="mercury-press flex flex-col items-center justify-center gap-1 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-200/15 hover:border-cyan-300/45 py-2 px-1 cursor-pointer"
-                >
-                  <Share2 className="w-4 h-4 text-rose-300" />
-                  <span className="text-[11px] font-medium text-slate-200 whitespace-nowrap">Connect</span>
+                  <BarChart2 className="w-4 h-4 text-amber-300" />
+                  <span className="text-[11px] font-medium text-slate-200 whitespace-nowrap">Analyze</span>
                 </button>
               </div>
             </div>

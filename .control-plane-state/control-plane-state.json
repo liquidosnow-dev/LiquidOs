@@ -1605,6 +1605,357 @@
       },
       "previousHash": "bb53e0ab7982fd0a6e87b3bd4a2cc191586f86089d08d91636ff3b69bab1f5ef",
       "hash": "4fb72a2ad6df45ab7e3bd689dfc35feb8d980827783d46d5896944b25c572682"
+    },
+    {
+      "index": 96,
+      "action": "control_plane_restarted",
+      "entityId": "key_08ec4204e006",
+      "author": "system",
+      "timestamp": 1795945010148,
+      "data": {
+        "workspaceId": "ws_unified_one",
+        "mode": "ACTIVE",
+        "epoch": 1,
+        "recoveredEntries": 96,
+        "recoveryQueueCount": 0
+      },
+      "previousHash": "4fb72a2ad6df45ab7e3bd689dfc35feb8d980827783d46d5896944b25c572682",
+      "hash": "ace0a1af65c048a1ec867351387b9f7a05f4ff7335edc17fbebb46dc9efa9d1c"
+    },
+    {
+      "index": 97,
+      "action": "control_plane_restarted",
+      "entityId": "key_08ec4204e006",
+      "author": "system",
+      "timestamp": 1795945122576,
+      "data": {
+        "workspaceId": "ws_unified_one",
+        "mode": "ACTIVE",
+        "epoch": 1,
+        "recoveredEntries": 97,
+        "recoveryQueueCount": 0
+      },
+      "previousHash": "ace0a1af65c048a1ec867351387b9f7a05f4ff7335edc17fbebb46dc9efa9d1c",
+      "hash": "d4dec40ce5132a0baaf11607c1cf6d1041fcd6880bfe74f7425be2c2096190c8"
+    },
+    {
+      "index": 98,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795945135051,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "d4dec40ce5132a0baaf11607c1cf6d1041fcd6880bfe74f7425be2c2096190c8",
+      "hash": "7c581f5a422ba79c6ef64e176e14c1b555ab647df38954a11860c8094990805b"
+    },
+    {
+      "index": 99,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795945136687,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "7c581f5a422ba79c6ef64e176e14c1b555ab647df38954a11860c8094990805b",
+      "hash": "c66e05eaf7c18dfefe67e744490be09690fcf867e439db646f848c909dbe8cf0"
+    },
+    {
+      "index": 100,
+      "action": "control_plane_restarted",
+      "entityId": "key_08ec4204e006",
+      "author": "system",
+      "timestamp": 1795945182655,
+      "data": {
+        "workspaceId": "ws_unified_one",
+        "mode": "ACTIVE",
+        "epoch": 1,
+        "recoveredEntries": 100,
+        "recoveryQueueCount": 0
+      },
+      "previousHash": "c66e05eaf7c18dfefe67e744490be09690fcf867e439db646f848c909dbe8cf0",
+      "hash": "edc12d150f6ef386d7ed1e67eda537388e96088114956966d6d1b859721dcfe6"
+    },
+    {
+      "index": 101,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795945196515,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "edc12d150f6ef386d7ed1e67eda537388e96088114956966d6d1b859721dcfe6",
+      "hash": "50ca51b50346fe31ab73a953fdd9126e6fbcd41254172dfb0e920fce68bb34f9"
+    },
+    {
+      "index": 102,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795945198011,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "50ca51b50346fe31ab73a953fdd9126e6fbcd41254172dfb0e920fce68bb34f9",
+      "hash": "228abaf7608db4090e5d142a3bd85528949586a145ab329e6ca7d24d4b050723"
+    },
+    {
+      "index": 103,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795945291449,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "228abaf7608db4090e5d142a3bd85528949586a145ab329e6ca7d24d4b050723",
+      "hash": "3c0247bbef77967400def070b7da08a06059f1bc9d3862df3408c187cce80af7"
+    },
+    {
+      "index": 104,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795945293696,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "3c0247bbef77967400def070b7da08a06059f1bc9d3862df3408c187cce80af7",
+      "hash": "f0ade720cbd5273ae5fb04d2b8f102c24acfe3614ba5e357f8f5e4d3445b07b4"
+    },
+    {
+      "index": 105,
+      "action": "control_plane_restarted",
+      "entityId": "key_08ec4204e006",
+      "author": "system",
+      "timestamp": 1795945371794,
+      "data": {
+        "workspaceId": "ws_unified_one",
+        "mode": "ACTIVE",
+        "epoch": 1,
+        "recoveredEntries": 105,
+        "recoveryQueueCount": 0
+      },
+      "previousHash": "f0ade720cbd5273ae5fb04d2b8f102c24acfe3614ba5e357f8f5e4d3445b07b4",
+      "hash": "2de223dd04052135b4dc4ab77a135a416abc2af4deaf58ef04133e60a11287a0"
+    },
+    {
+      "index": 106,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795945384712,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "2de223dd04052135b4dc4ab77a135a416abc2af4deaf58ef04133e60a11287a0",
+      "hash": "33e6cb88e19bb6035b605397f16c8275a8f2b42aaa83e3937e6749646b523b40"
+    },
+    {
+      "index": 107,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795945386400,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "33e6cb88e19bb6035b605397f16c8275a8f2b42aaa83e3937e6749646b523b40",
+      "hash": "358e63514d0e9b166f09aae3bad226d25d7bc0522bbbc60cfb062657f6baaa0c"
+    },
+    {
+      "index": 108,
+      "action": "control_plane_restarted",
+      "entityId": "key_08ec4204e006",
+      "author": "system",
+      "timestamp": 1795951689104,
+      "data": {
+        "workspaceId": "ws_unified_one",
+        "mode": "ACTIVE",
+        "epoch": 1,
+        "recoveredEntries": 108,
+        "recoveryQueueCount": 0
+      },
+      "previousHash": "358e63514d0e9b166f09aae3bad226d25d7bc0522bbbc60cfb062657f6baaa0c",
+      "hash": "75d65fa33a8e637241196279055ced44b1a9df36112dfe37c8ce28a63350ea2d"
+    },
+    {
+      "index": 109,
+      "action": "control_plane_restarted",
+      "entityId": "key_08ec4204e006",
+      "author": "system",
+      "timestamp": 1795951976424,
+      "data": {
+        "workspaceId": "ws_unified_one",
+        "mode": "ACTIVE",
+        "epoch": 1,
+        "recoveredEntries": 109,
+        "recoveryQueueCount": 0
+      },
+      "previousHash": "75d65fa33a8e637241196279055ced44b1a9df36112dfe37c8ce28a63350ea2d",
+      "hash": "bbd0fd4e1839e803c44b7c0cf434e00d47cec4d1e37fe493c11ae8cbf7761ba1"
+    },
+    {
+      "index": 110,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795952009688,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "bbd0fd4e1839e803c44b7c0cf434e00d47cec4d1e37fe493c11ae8cbf7761ba1",
+      "hash": "ba9abd6fa85a1c5d6be1174bfdcac8b2afeb2abfb48c220af501185ada9fb626"
+    },
+    {
+      "index": 111,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795952064181,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "ba9abd6fa85a1c5d6be1174bfdcac8b2afeb2abfb48c220af501185ada9fb626",
+      "hash": "d8c4c99054b44ba8c00c6781e4fc1983a0863add8d41f52c31f93805f41f396b"
+    },
+    {
+      "index": 112,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795952106683,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "d8c4c99054b44ba8c00c6781e4fc1983a0863add8d41f52c31f93805f41f396b",
+      "hash": "75f7f388a7d9126c2969c5f66f56f4305e2f9ba09505bc2f862d9bd85d96aa3d"
+    },
+    {
+      "index": 113,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795952143860,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "75f7f388a7d9126c2969c5f66f56f4305e2f9ba09505bc2f862d9bd85d96aa3d",
+      "hash": "555d7277d96a590c3a968d7298abf0efc142c087b3ea52893313a4e150e8cc2d"
+    },
+    {
+      "index": 114,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795952210268,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "555d7277d96a590c3a968d7298abf0efc142c087b3ea52893313a4e150e8cc2d",
+      "hash": "294e131d7e9d27a9e7125e62e8c5de8e3786f9a7ab942c1ec427d0a8ccbc861b"
+    },
+    {
+      "index": 115,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795952284961,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "294e131d7e9d27a9e7125e62e8c5de8e3786f9a7ab942c1ec427d0a8ccbc861b",
+      "hash": "e60f37fc6a77143670d2e988f7b45c20d820454f120dd53acdcd349429c60a47"
+    },
+    {
+      "index": 116,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795952311479,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "e60f37fc6a77143670d2e988f7b45c20d820454f120dd53acdcd349429c60a47",
+      "hash": "435046e374ff1eef970ca4f4cba7e727aa145c40cca6fe79489051b16101b4df"
+    },
+    {
+      "index": 117,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795952376762,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "435046e374ff1eef970ca4f4cba7e727aa145c40cca6fe79489051b16101b4df",
+      "hash": "aea5992888b7eaa5f8ca7cac143cc18aa637fc62b64bfa3afc19b50cb723f932"
+    },
+    {
+      "index": 118,
+      "action": "server_auth_denied",
+      "entityId": "perm_f44fa98248e08f2c",
+      "author": "server:key_08ec4204e006",
+      "timestamp": 1795952469151,
+      "data": {
+        "scope": "workspace_commit",
+        "code": "ERR_IAM_EXPIRED",
+        "reason": "Capability permit \"perm_f44fa98248e08f2c\" expired at 2026-11-16T10:21:16.192Z.",
+        "linearizationSeq": 9
+      },
+      "previousHash": "aea5992888b7eaa5f8ca7cac143cc18aa637fc62b64bfa3afc19b50cb723f932",
+      "hash": "8e1f6098562d2fa7408d1529be664e712f539e458ca63fb1d75363d3a1dd90b3"
     }
   ],
   "checkpoints": [
@@ -2567,6 +2918,236 @@
       "keyId": "key_08ec4204e006",
       "canonicalPayload": "{\"checkpointSeq\":96,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":96,\"timestamp\":1795944956353,\"tipHash\":\"4fb72a2ad6df45ab7e3bd689dfc35feb8d980827783d46d5896944b25c572682\",\"tipIndex\":95}",
       "signature": "IIc9MhBy4kJt4SVT1Bp/jZ4Q0G5ajQXe+EmhawXoCWTm2/fhWaQSPJgV4TuBLKjRMYbrvKMCf2mukmazqEVRDQ=="
+    },
+    {
+      "checkpointSeq": 97,
+      "ledgerLength": 97,
+      "tipIndex": 96,
+      "tipHash": "ace0a1af65c048a1ec867351387b9f7a05f4ff7335edc17fbebb46dc9efa9d1c",
+      "timestamp": 1795945010149,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":97,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":97,\"timestamp\":1795945010149,\"tipHash\":\"ace0a1af65c048a1ec867351387b9f7a05f4ff7335edc17fbebb46dc9efa9d1c\",\"tipIndex\":96}",
+      "signature": "7xafjgr/jeTXB8o2WhTSzLsJ6qiyZyNRF3M1iWrnEhMgSQwB5Km1o1Ek4iJ4i4NIkADVzLLMUjS+QMKjDWexCA=="
+    },
+    {
+      "checkpointSeq": 98,
+      "ledgerLength": 98,
+      "tipIndex": 97,
+      "tipHash": "d4dec40ce5132a0baaf11607c1cf6d1041fcd6880bfe74f7425be2c2096190c8",
+      "timestamp": 1795945122576,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":98,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":98,\"timestamp\":1795945122576,\"tipHash\":\"d4dec40ce5132a0baaf11607c1cf6d1041fcd6880bfe74f7425be2c2096190c8\",\"tipIndex\":97}",
+      "signature": "MPT0gCLXLJd7rU7oSBmrq8mhWufKbPz3KMkZU5m5HxuhDtAN27kO9FdQV48QNC1sZ3Svl1l7jz6yF4pkUsVAAQ=="
+    },
+    {
+      "checkpointSeq": 99,
+      "ledgerLength": 99,
+      "tipIndex": 98,
+      "tipHash": "7c581f5a422ba79c6ef64e176e14c1b555ab647df38954a11860c8094990805b",
+      "timestamp": 1795945135051,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":99,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":99,\"timestamp\":1795945135051,\"tipHash\":\"7c581f5a422ba79c6ef64e176e14c1b555ab647df38954a11860c8094990805b\",\"tipIndex\":98}",
+      "signature": "0JHV5RzC6EweSjDynnh66ls3V9EIrajscqKHNs/jqCSQze6vkT5nEvu/ZwMGt/c/P9e3FVi7Z8U8U4Xp5ZjbCQ=="
+    },
+    {
+      "checkpointSeq": 100,
+      "ledgerLength": 100,
+      "tipIndex": 99,
+      "tipHash": "c66e05eaf7c18dfefe67e744490be09690fcf867e439db646f848c909dbe8cf0",
+      "timestamp": 1795945136687,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":100,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":100,\"timestamp\":1795945136687,\"tipHash\":\"c66e05eaf7c18dfefe67e744490be09690fcf867e439db646f848c909dbe8cf0\",\"tipIndex\":99}",
+      "signature": "lwXFmN2cbNnfIaEnHAMKjIR2++eoi4elKdHI8JOHZWVYZgVrFUPpBI7Wh+ytFzCiLSCGpY52mkiRyswbPpa+BA=="
+    },
+    {
+      "checkpointSeq": 101,
+      "ledgerLength": 101,
+      "tipIndex": 100,
+      "tipHash": "edc12d150f6ef386d7ed1e67eda537388e96088114956966d6d1b859721dcfe6",
+      "timestamp": 1795945182655,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":101,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":101,\"timestamp\":1795945182655,\"tipHash\":\"edc12d150f6ef386d7ed1e67eda537388e96088114956966d6d1b859721dcfe6\",\"tipIndex\":100}",
+      "signature": "S/ylNrqouL/03Jc5pwuCVeaMw15RQg85Pl9IAh2Ted1rddHrQYjHVWXMofa0/wMbH5SJF7ccG5gQcA2kmlckCQ=="
+    },
+    {
+      "checkpointSeq": 102,
+      "ledgerLength": 102,
+      "tipIndex": 101,
+      "tipHash": "50ca51b50346fe31ab73a953fdd9126e6fbcd41254172dfb0e920fce68bb34f9",
+      "timestamp": 1795945196515,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":102,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":102,\"timestamp\":1795945196515,\"tipHash\":\"50ca51b50346fe31ab73a953fdd9126e6fbcd41254172dfb0e920fce68bb34f9\",\"tipIndex\":101}",
+      "signature": "HXnRKFZk41sQRDiuWtYbILIdi/cEWw3gG8IE5hC/6HpmpHzPVGIM1doabZ7kBtS4LDuv4/JI0O4eibgLCHpbAg=="
+    },
+    {
+      "checkpointSeq": 103,
+      "ledgerLength": 103,
+      "tipIndex": 102,
+      "tipHash": "228abaf7608db4090e5d142a3bd85528949586a145ab329e6ca7d24d4b050723",
+      "timestamp": 1795945198011,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":103,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":103,\"timestamp\":1795945198011,\"tipHash\":\"228abaf7608db4090e5d142a3bd85528949586a145ab329e6ca7d24d4b050723\",\"tipIndex\":102}",
+      "signature": "PMKtIJn76RSGZ73BGD2rSzNMjDS1PLo3DEkebNbv4+5ntldlce0FaFNillAXt92mH+X56DZI9fNf43QGhGjeBw=="
+    },
+    {
+      "checkpointSeq": 104,
+      "ledgerLength": 104,
+      "tipIndex": 103,
+      "tipHash": "3c0247bbef77967400def070b7da08a06059f1bc9d3862df3408c187cce80af7",
+      "timestamp": 1795945291449,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":104,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":104,\"timestamp\":1795945291449,\"tipHash\":\"3c0247bbef77967400def070b7da08a06059f1bc9d3862df3408c187cce80af7\",\"tipIndex\":103}",
+      "signature": "Yll0LaW4bGd2E2dJhP9kPwEAfqhAlc/pnVC78uxvWJKpaQNXEPpQS8Z4COInDOb7ESfCgwxWAKLllCLJAIfSAA=="
+    },
+    {
+      "checkpointSeq": 105,
+      "ledgerLength": 105,
+      "tipIndex": 104,
+      "tipHash": "f0ade720cbd5273ae5fb04d2b8f102c24acfe3614ba5e357f8f5e4d3445b07b4",
+      "timestamp": 1795945293696,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":105,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":105,\"timestamp\":1795945293696,\"tipHash\":\"f0ade720cbd5273ae5fb04d2b8f102c24acfe3614ba5e357f8f5e4d3445b07b4\",\"tipIndex\":104}",
+      "signature": "WVWqCUQ9iA0iZfWOz6trsEghOoYJ16OKpvD6emkrdQedzccwYOcP/OT/BcBgvQt+V6S3OA97+45jVi3hNcwUCg=="
+    },
+    {
+      "checkpointSeq": 106,
+      "ledgerLength": 106,
+      "tipIndex": 105,
+      "tipHash": "2de223dd04052135b4dc4ab77a135a416abc2af4deaf58ef04133e60a11287a0",
+      "timestamp": 1795945371795,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":106,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":106,\"timestamp\":1795945371795,\"tipHash\":\"2de223dd04052135b4dc4ab77a135a416abc2af4deaf58ef04133e60a11287a0\",\"tipIndex\":105}",
+      "signature": "hQkJ7K8QCcks3VRCMuzwG3V8D3xD/rMWhq3b9mH9FCCWSU+YY9lPSk2iVMT8hSThka/jtIiLDOC9iMHgNlsCCQ=="
+    },
+    {
+      "checkpointSeq": 107,
+      "ledgerLength": 107,
+      "tipIndex": 106,
+      "tipHash": "33e6cb88e19bb6035b605397f16c8275a8f2b42aaa83e3937e6749646b523b40",
+      "timestamp": 1795945384712,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":107,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":107,\"timestamp\":1795945384712,\"tipHash\":\"33e6cb88e19bb6035b605397f16c8275a8f2b42aaa83e3937e6749646b523b40\",\"tipIndex\":106}",
+      "signature": "SAnMtkIYSbhkjYrf9v5IB8zP5W90UQgxpPMzPvTyMctqYHIq+TV7mmD5Cf52TKv8Dm0jJMhuc/UIf1HbLIWIAA=="
+    },
+    {
+      "checkpointSeq": 108,
+      "ledgerLength": 108,
+      "tipIndex": 107,
+      "tipHash": "358e63514d0e9b166f09aae3bad226d25d7bc0522bbbc60cfb062657f6baaa0c",
+      "timestamp": 1795945386400,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":108,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":108,\"timestamp\":1795945386400,\"tipHash\":\"358e63514d0e9b166f09aae3bad226d25d7bc0522bbbc60cfb062657f6baaa0c\",\"tipIndex\":107}",
+      "signature": "Yv0V8VMWb0CkC5+ngr8z2JheEKFSl1mrjFGgnUUBJtBQxrpMkONgHWj+Mmo33cvwxnhg05jW8hSc/FfpmQeUCQ=="
+    },
+    {
+      "checkpointSeq": 109,
+      "ledgerLength": 109,
+      "tipIndex": 108,
+      "tipHash": "75d65fa33a8e637241196279055ced44b1a9df36112dfe37c8ce28a63350ea2d",
+      "timestamp": 1795951689105,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":109,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":109,\"timestamp\":1795951689105,\"tipHash\":\"75d65fa33a8e637241196279055ced44b1a9df36112dfe37c8ce28a63350ea2d\",\"tipIndex\":108}",
+      "signature": "AMP5cpjtwXqQf7EwWaw4VZP8AOqcHDrKGB+WclmgE294eII8K4O9yF+ApAu4Z+cDZ7tattv2Uo0XXSDRDdIzAw=="
+    },
+    {
+      "checkpointSeq": 110,
+      "ledgerLength": 110,
+      "tipIndex": 109,
+      "tipHash": "bbd0fd4e1839e803c44b7c0cf434e00d47cec4d1e37fe493c11ae8cbf7761ba1",
+      "timestamp": 1795951976424,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":110,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":110,\"timestamp\":1795951976424,\"tipHash\":\"bbd0fd4e1839e803c44b7c0cf434e00d47cec4d1e37fe493c11ae8cbf7761ba1\",\"tipIndex\":109}",
+      "signature": "IpCQhU9eXH4Rgg8TZgtZzz/XS/3fMm7jRTz1dxey3b9RyNxxKSXuMQP+vGX0DKp4mk1GrSy99W0F5foiPaTwAA=="
+    },
+    {
+      "checkpointSeq": 111,
+      "ledgerLength": 111,
+      "tipIndex": 110,
+      "tipHash": "ba9abd6fa85a1c5d6be1174bfdcac8b2afeb2abfb48c220af501185ada9fb626",
+      "timestamp": 1795952009688,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":111,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":111,\"timestamp\":1795952009688,\"tipHash\":\"ba9abd6fa85a1c5d6be1174bfdcac8b2afeb2abfb48c220af501185ada9fb626\",\"tipIndex\":110}",
+      "signature": "cvUp51LYNwkpwV+oSnRnB97lVepM86/eWhaW1S5Ig8kRSpIcOjkiFivB/gvIy+8HbJs49lbKZnT5VNY9hKh6BQ=="
+    },
+    {
+      "checkpointSeq": 112,
+      "ledgerLength": 112,
+      "tipIndex": 111,
+      "tipHash": "d8c4c99054b44ba8c00c6781e4fc1983a0863add8d41f52c31f93805f41f396b",
+      "timestamp": 1795952064181,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":112,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":112,\"timestamp\":1795952064181,\"tipHash\":\"d8c4c99054b44ba8c00c6781e4fc1983a0863add8d41f52c31f93805f41f396b\",\"tipIndex\":111}",
+      "signature": "KE3/ixQ61/GXuzH3qF0wZDVzyRf4+XzMxeG0f+eB3b3pk1cndYflzJnZsQXes6VKRr+jBZVAJLzrwWDX9w3sBg=="
+    },
+    {
+      "checkpointSeq": 113,
+      "ledgerLength": 113,
+      "tipIndex": 112,
+      "tipHash": "75f7f388a7d9126c2969c5f66f56f4305e2f9ba09505bc2f862d9bd85d96aa3d",
+      "timestamp": 1795952106684,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":113,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":113,\"timestamp\":1795952106684,\"tipHash\":\"75f7f388a7d9126c2969c5f66f56f4305e2f9ba09505bc2f862d9bd85d96aa3d\",\"tipIndex\":112}",
+      "signature": "0S8or7cWrT8oM0QpoQhqzEujnsAuWZbtB+T7/xghQJ66Ia2kEwjNkW32JB/RXFY8hkr7b2LWhY2j62blSygXDg=="
+    },
+    {
+      "checkpointSeq": 114,
+      "ledgerLength": 114,
+      "tipIndex": 113,
+      "tipHash": "555d7277d96a590c3a968d7298abf0efc142c087b3ea52893313a4e150e8cc2d",
+      "timestamp": 1795952143860,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":114,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":114,\"timestamp\":1795952143860,\"tipHash\":\"555d7277d96a590c3a968d7298abf0efc142c087b3ea52893313a4e150e8cc2d\",\"tipIndex\":113}",
+      "signature": "Mt0uyCA3Fauvz4xQEscs1hZZHZ5gnXbpC88oKnWclkj0hq4b8H6GDa5m3pxYZKvnreZu1btoH4j7zNq6BKKvBA=="
+    },
+    {
+      "checkpointSeq": 115,
+      "ledgerLength": 115,
+      "tipIndex": 114,
+      "tipHash": "294e131d7e9d27a9e7125e62e8c5de8e3786f9a7ab942c1ec427d0a8ccbc861b",
+      "timestamp": 1795952210269,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":115,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":115,\"timestamp\":1795952210269,\"tipHash\":\"294e131d7e9d27a9e7125e62e8c5de8e3786f9a7ab942c1ec427d0a8ccbc861b\",\"tipIndex\":114}",
+      "signature": "7J57E1CKCnysv0oaSt4SkBJv0S4hGDk+5U2+Yy3oD6zXB7CGTXa1KCaqsLgEJ9bW7BxD6JF0kQ9kixCK4yHtCw=="
+    },
+    {
+      "checkpointSeq": 116,
+      "ledgerLength": 116,
+      "tipIndex": 115,
+      "tipHash": "e60f37fc6a77143670d2e988f7b45c20d820454f120dd53acdcd349429c60a47",
+      "timestamp": 1795952284961,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":116,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":116,\"timestamp\":1795952284961,\"tipHash\":\"e60f37fc6a77143670d2e988f7b45c20d820454f120dd53acdcd349429c60a47\",\"tipIndex\":115}",
+      "signature": "9UEdmkKyhuzWpgOvWDX87NhmKkX8XYJlFcVNwZ3Y3h4aG4l5WS8CsJk7J85CY6xHNRLYtDzHY9qtM9Vpu6a3CA=="
+    },
+    {
+      "checkpointSeq": 117,
+      "ledgerLength": 117,
+      "tipIndex": 116,
+      "tipHash": "435046e374ff1eef970ca4f4cba7e727aa145c40cca6fe79489051b16101b4df",
+      "timestamp": 1795952311479,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":117,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":117,\"timestamp\":1795952311479,\"tipHash\":\"435046e374ff1eef970ca4f4cba7e727aa145c40cca6fe79489051b16101b4df\",\"tipIndex\":116}",
+      "signature": "H0eXqKzanRKaZtn7RLs+LII4JuE7fHh0j2vi1eI9jU4ESupJNnx6hlTnzL6pB4fuzhZifaSDYrFwiRarI0aVCg=="
+    },
+    {
+      "checkpointSeq": 118,
+      "ledgerLength": 118,
+      "tipIndex": 117,
+      "tipHash": "aea5992888b7eaa5f8ca7cac143cc18aa637fc62b64bfa3afc19b50cb723f932",
+      "timestamp": 1795952376762,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":118,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":118,\"timestamp\":1795952376762,\"tipHash\":\"aea5992888b7eaa5f8ca7cac143cc18aa637fc62b64bfa3afc19b50cb723f932\",\"tipIndex\":117}",
+      "signature": "maXqZVIBYj6PKKgOcCg1Iu4PUrmD1Spprndsck4LuWmjhdKEz2D+oKrnMHy2w541zaH3COrY6nwmnmwmPaqWBw=="
+    },
+    {
+      "checkpointSeq": 119,
+      "ledgerLength": 119,
+      "tipIndex": 118,
+      "tipHash": "8e1f6098562d2fa7408d1529be664e712f539e458ca63fb1d75363d3a1dd90b3",
+      "timestamp": 1795952469151,
+      "keyId": "key_08ec4204e006",
+      "canonicalPayload": "{\"checkpointSeq\":119,\"contract\":\"AN-EVC-001\",\"keyId\":\"key_08ec4204e006\",\"ledgerLength\":119,\"timestamp\":1795952469151,\"tipHash\":\"8e1f6098562d2fa7408d1529be664e712f539e458ca63fb1d75363d3a1dd90b3\",\"tipIndex\":118}",
+      "signature": "wNy/gkMmx4KQcnFmQR/OTsjhkwfQKsrPqz6Xz/xouHcz6xN9fHHwf/ag90qGaMkhy1VbVRHVQGzQumD7eWJgCA=="
     }
   ],
   "recoveryQueuePaths": [],

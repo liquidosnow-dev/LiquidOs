@@ -91,6 +91,8 @@ import { SystemStatus } from './components/core/SystemStatus';
 import { SpatialNavigation } from './components/core/SpatialNavigation';
 import { NavigationDock } from './components/navigation/NavigationDock';
 import { LiquidBackdrop } from './components/ui/LiquidBackdrop';
+import { RealistSuiteModal } from './components/RealistSuiteModal';
+import type { EcosystemPillarId } from './utils/realistEcosystem';
 import {
   ProjectBriefStatus,
   SpatialNavigationState,
@@ -1450,6 +1452,10 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
   const [isKineticMonolithOpen, setIsKineticMonolithOpen] = useState(false);
   const [isSourceInventoryOpen, setIsSourceInventoryOpen] = useState(false);
   const [isModelAllowlistOpen, setIsModelAllowlistOpen] = useState(false);
+  const [realistSuiteModal, setRealistSuiteModal] = useState<{
+    isOpen: boolean;
+    pillar: EcosystemPillarId;
+  }>({ isOpen: false, pillar: 'realist_ai' });
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<'chat' | 'preview'>('chat');
 
@@ -2487,6 +2493,9 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
         onBumpConsoleFocus={() => setConsoleFocusNonce((n) => n + 1)}
         onOpenSecurity={() => setIsSecurityOpen(true)}
         onOpenModelAllowlist={() => setIsModelAllowlistOpen(true)}
+        onOpenRealistSuite={(pillar = 'realist_ai') =>
+          setRealistSuiteModal({ isOpen: true, pillar })
+        }
       />
 
       {/* Full Tabbed Workbench Overlay Sheet (Preview, Code, On-Device FS, Contract, Testing, Terminal, Settings, Publish, Modals) */}
@@ -2548,10 +2557,11 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
               </button>
               <button
                 type="button"
+                data-testid="open-42-sources-btn"
                 onClick={() => setIsSourceInventoryOpen(true)}
                 className="px-2 py-1 rounded-md bg-slate-900/80 border border-slate-300/15 hover:border-cyan-400/40 text-[10px] text-slate-300 flex items-center gap-1 cursor-pointer"
               >
-                <Database className="w-3 h-3 text-amber-300" /> 17 Sources
+                <Database className="w-3 h-3 text-amber-300" /> 42 Sources
               </button>
               <button
                 type="button"
@@ -2828,10 +2838,18 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
         onClose={() => setIsKineticMonolithOpen(false)}
       />
 
-      {/* 17 Active Sources Matrix, Reconstructed Repo Tree & A2A 24-Test Suite */}
+      {/* 42-Source Master Directory, 8-Domain Audit, Reconstructed Repo Tree & A2A 24-Test Suite */}
       <SourceInventoryModal
         isOpen={isSourceInventoryOpen}
         onClose={() => setIsSourceInventoryOpen(false)}
+        onApplyFileToWorkspace={(file) => handleApplyAllFiles([file])}
+        onPreviewInCanvas={(html) => handleRunInCanvas(html, 'html', '42-sources-directory.html')}
+        onSendToConsole={(prompt) => {
+          setWorkbenchOpen(false);
+          setSpatialState((prev) => transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0));
+          setConsoleFocusNonce((n) => n + 1);
+          void handleSendMessage(prompt, selectedPersona);
+        }}
       />
 
       {/* LiteRT-LM 13 Models Allowlist & Gemma 4 MTP Gallery */}
@@ -2856,6 +2874,18 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
               description: 'LiteRT-LM on-device model deployment from model allowlist.',
             });
           }
+        }}
+      />
+      <RealistSuiteModal
+        isOpen={realistSuiteModal.isOpen}
+        initialPillar={realistSuiteModal.pillar}
+        onClose={() => setRealistSuiteModal((prev) => ({ ...prev, isOpen: false }))}
+        onRunInCanvas={handleRunInCanvas}
+        onSendToConsole={(prompt) => {
+          setWorkbenchOpen(false);
+          setSpatialState((prev) => transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0));
+          setConsoleFocusNonce((n) => n + 1);
+          void handleSendMessage(prompt, selectedPersona);
         }}
       />
       <OfflineIndicator />
