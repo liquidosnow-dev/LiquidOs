@@ -58,17 +58,24 @@ describe('Master 42-Source Directory & 8-Domain Equivalence Catalog', () => {
     expect(jcs.some((s) => s.id === 'SRC-34')).toBe(true);
   });
 
-  it('builds valid machine-readable sources_catalog.json payload', () => {
+  it('builds valid machine-readable sources_catalog.json payload matching /sources_catalog.json on disk', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
     const jsonText = buildSourcesCatalogJson();
     const parsed = JSON.parse(jsonText);
 
     expect(parsed.schema).toBe('liquid-os.sources-catalog/v1');
+    expect(parsed.repository).toBe('liquidosnow-dev/LiquidOs');
     expect(parsed.totalSources).toBe(42);
     expect(parsed.totalDomains).toBe(8);
     expect(parsed.domains).toHaveLength(8);
+    expect(parsed.crossDomainFileMapping).toHaveLength(42);
     expect(parsed.sources).toHaveLength(42);
     expect(parsed.sources[0].id).toBe('SRC-01');
     expect(parsed.sources[41].id).toBe('SRC-42');
+
+    const diskContent = readFileSync(resolve(process.cwd(), 'sources_catalog.json'), 'utf8').trim();
+    expect(diskContent).toBe(jsonText.trim());
   });
 
   it('generates a complete HTML architectural equivalence brief for Split Canvas', () => {

@@ -437,8 +437,8 @@ export const MASTER_42_SOURCES: MasterSourceEntry[] = [
     domainLabel: 'Control Planes',
     architecturalContribution:
       'Establishes GLOBAL-MODE-001 (UNINITIALIZED/ACTIVE/RESTRICTED/LOCKDOWN), epoch fencing, and permit scopes.',
-    mappedRepoFiles: ['src/utils/ingestionControlPlane.ts', 'src/utils/serverControlPlane.ts'],
-    relatedTestFiles: ['src/utils/ingestionControlPlane.test.ts', 'src/utils/serverControlPlane.test.ts'],
+    mappedRepoFiles: ['src/utils/ingestionControlPlane.ts', 'src/utils/serverControlPlane.ts', 'docs/SOVEREIGN_SUBSTRATE.md', 'docs/TRUST_ZONES.md'],
+    relatedTestFiles: ['src/utils/ingestionControlPlane.test.ts', 'src/utils/serverControlPlane.test.ts', 'tests/test_auth_continuity.py'],
     enforcedInvariants: ['Epoch & minFencingVersion monotonicity', 'Fail-closed LOCKDOWN'],
   },
   {
@@ -491,8 +491,8 @@ export const MASTER_42_SOURCES: MasterSourceEntry[] = [
     domainLabel: 'Embedded DBs',
     architecturalContribution:
       'Strips comments/string literals, blocks multi-statement semicolons, and permits only bare SELECT/WITH queries.',
-    mappedRepoFiles: ['src/utils/sovereignSubstrate.ts', 'an_nexus/rule_s4.py'],
-    relatedTestFiles: ['src/utils/sovereignSubstrate.test.ts'],
+    mappedRepoFiles: ['src/utils/sovereignSubstrate.ts', 'an_nexus/rule_s4.py', 'scripts/run_security_gates.py'],
+    relatedTestFiles: ['src/utils/sovereignSubstrate.test.ts', 'tests/test_an_nexus.py'],
     enforcedInvariants: ['Zero mutation keywords on dbRO', 'Comment-obfuscation immunity'],
   },
   {
@@ -505,7 +505,7 @@ export const MASTER_42_SOURCES: MasterSourceEntry[] = [
     architecturalContribution:
       'Enforces VM-level SQLite authorizer callbacks denying schema writes, pragmas, and attach operations.',
     mappedRepoFiles: ['an_nexus/vdbe_authorizer.py', 'src/utils/sovereignSubstrate.ts'],
-    relatedTestFiles: ['src/utils/sovereignSubstrate.test.ts'],
+    relatedTestFiles: ['src/utils/sovereignSubstrate.test.ts', 'tests/test_an_nexus.py'],
     enforcedInvariants: ['Defense-in-depth AST + VDBE opcode restriction'],
   },
   {
@@ -517,7 +517,7 @@ export const MASTER_42_SOURCES: MasterSourceEntry[] = [
     domainLabel: 'Embedded DBs',
     architecturalContribution:
       'Provides deterministic tokenizer indexing and BM25 snippet ranking across workspace documents.',
-    mappedRepoFiles: ['an_nexus/fts5_search.py', 'src/services/vectorStore.ts'],
+    mappedRepoFiles: ['an_nexus/fts5_search.py', 'scripts/001_vault_fts_migration.sql', 'docs/FTS5_TOKENIZATION.md', 'docs/FTS5_CONTEXT_SEMANTIC.md', 'src/services/vectorStore.ts'],
     relatedTestFiles: ['src/utils/vectorStore.test.ts'],
     enforcedInvariants: ['Indexed token recall with deterministic ranking'],
   },
@@ -569,8 +569,8 @@ export const MASTER_42_SOURCES: MasterSourceEntry[] = [
     domainLabel: 'Embedded DBs',
     architecturalContribution:
       'Defines C-ABI native SQLite kernel hooks and zero-overhead authorizer binding under an_nexus/native.',
-    mappedRepoFiles: ['an_nexus/native', 'src/utils/sovereignSubstrate.ts'],
-    relatedTestFiles: ['src/utils/sovereignSubstrate.test.ts'],
+    mappedRepoFiles: ['an_nexus/native/an_nexus_sqlite', 'src/utils/sovereignSubstrate.ts'],
+    relatedTestFiles: ['src/utils/sovereignSubstrate.test.ts', 'tests/test_an_nexus.py'],
     enforcedInvariants: ['Kernel-enforced read-only isolation'],
   },
 
@@ -623,7 +623,7 @@ export const MASTER_42_SOURCES: MasterSourceEntry[] = [
     domainLabel: 'Kernel & ZTNA',
     architecturalContribution:
       'Provides reproducible smoke tests and audit-line verification scripts before deployment promotion.',
-    mappedRepoFiles: ['pocketharness/SKILL.md', 'pocketharness/README.md'],
+    mappedRepoFiles: ['pocketharness/SKILL.md', 'pocketharness/README.md', 'pocketharness/scripts/smoke_pocketharness_v2.sh', 'pocketharness/scripts/verify_audit_line.js'],
     relatedTestFiles: ['src/utils/sovereignSubstrate.test.ts'],
     enforcedInvariants: ['Smoke verification gate prior to promote'],
   },
@@ -732,7 +732,7 @@ export const MASTER_42_SOURCES: MasterSourceEntry[] = [
     architecturalContribution:
       'Provides canonical UTF-8 key sorting, IEEE-754 number formatting, and safe integer boundary guards.',
     mappedRepoFiles: ['src/utils/contractRegistry.ts', 'an_nexus/jcs.py'],
-    relatedTestFiles: ['src/utils/contractRegistry.test.ts'],
+    relatedTestFiles: ['src/utils/contractRegistry.test.ts', 'tests/test_an_nexus.py'],
     enforcedInvariants: ['Cross-runtime JS/Python JCS byte parity'],
   },
   {
@@ -745,7 +745,7 @@ export const MASTER_42_SOURCES: MasterSourceEntry[] = [
     architecturalContribution:
       'Computes deterministic domain-separated SHA-256 digests over manifests, files, and ledger frames.',
     mappedRepoFiles: ['src/utils/securityCrypto.ts', 'an_nexus/digests.py'],
-    relatedTestFiles: ['src/utils/securityCrypto.test.ts'],
+    relatedTestFiles: ['src/utils/securityCrypto.test.ts', 'tests/test_an_nexus.py'],
     enforcedInvariants: ['Domain-separated 0x00 frame digests'],
   },
   {
@@ -757,8 +757,8 @@ export const MASTER_42_SOURCES: MasterSourceEntry[] = [
     domainLabel: 'Crypto & Audit',
     architecturalContribution:
       'Verifies detached Ed25519 signatures over canonical evidence envelopes and edge deployment receipts.',
-    mappedRepoFiles: ['src/utils/clientEd25519Verifier.ts', 'an_nexus/signing.py'],
-    relatedTestFiles: ['src/utils/clientEd25519Verifier.test.ts'],
+    mappedRepoFiles: ['src/utils/clientEd25519Verifier.ts', 'an_nexus/signing.py', 'scripts/gen_key.py'],
+    relatedTestFiles: ['src/utils/clientEd25519Verifier.test.ts', 'tests/test_an_nexus.py'],
     enforcedInvariants: ['WebCrypto & Node Ed25519 verification parity'],
   },
   {
@@ -770,7 +770,7 @@ export const MASTER_42_SOURCES: MasterSourceEntry[] = [
     domainLabel: 'Crypto & Audit',
     architecturalContribution:
       'Eliminates timing side-channels in bearer verification and keeps private keys isolated server-side.',
-    mappedRepoFiles: ['src/utils/sovereignSubstrate.ts', 'an_nexus/keystore.py'],
+    mappedRepoFiles: ['src/utils/sovereignSubstrate.ts', 'an_nexus/keystore.py', 'docs/APPLE_SECURE_ENCLAVE.md'],
     relatedTestFiles: ['src/utils/sovereignSubstrate.test.ts'],
     enforcedInvariants: ['Constant-time XOR equality', 'Zero client secret exposure'],
   },
@@ -783,8 +783,8 @@ export const MASTER_42_SOURCES: MasterSourceEntry[] = [
     domainLabel: 'Crypto & Audit',
     architecturalContribution:
       'Links sequential ledger entries via previousHash + payloadDigest to prove tamper-evident history.',
-    mappedRepoFiles: ['src/utils/securityCrypto.ts', 'src/utils/sovereignSubstrate.ts', 'an_nexus/audit_log.py'],
-    relatedTestFiles: ['src/utils/securityCrypto.test.ts', 'src/utils/sovereignSubstrate.test.ts'],
+    mappedRepoFiles: ['src/utils/securityCrypto.ts', 'src/utils/sovereignSubstrate.ts', 'an_nexus/audit_log.py', 'scripts/audit_append.py', 'scripts/audit_verify.py'],
+    relatedTestFiles: ['src/utils/securityCrypto.test.ts', 'src/utils/sovereignSubstrate.test.ts', 'tests/test_an_nexus.py'],
     enforcedInvariants: ['Full hash-chain verification from genesis'],
   },
   {
@@ -873,6 +873,7 @@ export function filterMasterSources(options: {
 export function buildSourcesCatalogJson(): string {
   const payload = {
     schema: 'liquid-os.sources-catalog/v1',
+    repository: 'liquidosnow-dev/LiquidOs',
     substrate: 'LiquidOs Sovereign Substrate',
     totalSources: MASTER_42_SOURCES.length,
     totalDomains: TECHNICAL_DOMAINS.length,
@@ -888,6 +889,14 @@ export function buildSourcesCatalogJson(): string {
       primaryRepoFiles: d.primaryRepoFiles,
       verificationTestFiles: d.verificationTestFiles,
     })),
+    crossDomainFileMapping: MASTER_42_SOURCES.map((s) => ({
+      sourceId: s.id,
+      domainId: s.domainId,
+      domainLabel: s.domainLabel,
+      primaryFilePath: s.mappedRepoFiles[0],
+      mappedRepoFiles: s.mappedRepoFiles,
+      relatedTestFiles: s.relatedTestFiles,
+    })),
     sources: MASTER_42_SOURCES.map((s) => ({
       id: s.id,
       index: s.index,
@@ -896,6 +905,7 @@ export function buildSourcesCatalogJson(): string {
       domainId: s.domainId,
       domainLabel: s.domainLabel,
       architecturalContribution: s.architecturalContribution,
+      primaryFilePath: s.mappedRepoFiles[0],
       mappedRepoFiles: s.mappedRepoFiles,
       relatedTestFiles: s.relatedTestFiles,
       enforcedInvariants: s.enforcedInvariants,

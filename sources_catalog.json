@@ -1,0 +1,1718 @@
+{
+  "schema": "liquid-os.sources-catalog/v1",
+  "repository": "liquidosnow-dev/LiquidOs",
+  "substrate": "LiquidOs Sovereign Substrate",
+  "totalSources": 42,
+  "totalDomains": 8,
+  "legacyInventoryCount": 10,
+  "domains": [
+    {
+      "id": "D1",
+      "code": "DOMAIN-01",
+      "name": "Android Platform, Release Packaging & RASP Evasion",
+      "sourceCount": 5,
+      "sourceIds": [
+        "SRC-01",
+        "SRC-02",
+        "SRC-03",
+        "SRC-04",
+        "SRC-05"
+      ],
+      "equivalenceSummary": "Governs hardened Android App Bundle (AAB) builds, R8/ProGuard obfuscation, SELinux partition inspection, dynamic code loading (DCL) counter-analysis, and anti-instrumentation posture.",
+      "keyInvariants": [
+        "AAB targetSdk >= 35 with 16KB page-size alignment and R8 deobfuscation mapping",
+        "Zero cleartext HTTP traffic permitted in release manifest",
+        "Dynamic Code Loading (DexClassLoader) and Frida/RASP tamper vectors flagged in pre-release gate"
+      ],
+      "primaryRepoFiles": [
+        "src/utils/playStoreAudit.ts",
+        "src/components/PlayStoreAuditView.tsx",
+        "src/utils/sandboxEngine.ts",
+        "an_nexus/gates.py"
+      ],
+      "verificationTestFiles": [
+        "src/utils/playStoreAudit.test.ts",
+        "src/utils/sandboxEngine.test.ts"
+      ]
+    },
+    {
+      "id": "D2",
+      "code": "DOMAIN-02",
+      "name": "Monetization, Play Billing v7 & Commercial Telemetry",
+      "sourceCount": 6,
+      "sourceIds": [
+        "SRC-06",
+        "SRC-07",
+        "SRC-08",
+        "SRC-09",
+        "SRC-10",
+        "SRC-11"
+      ],
+      "equivalenceSummary": "Equates Play Billing Library v7, Real-Time Developer Notifications (RTDN), server-side receipt verification, Play Integrity verdicts, subscription grace states, and Realist commercial telemetry.",
+      "keyInvariants": [
+        "Client purchase tokens require server-side verification before entitlement grant",
+        "Play Integrity attestation and AssetLinks SHA-256 parity verified prior to production rollout",
+        "Subscription grace, hold, and revocation states map deterministically to workspace entitlements"
+      ],
+      "primaryRepoFiles": [
+        "src/utils/playStoreAudit.ts",
+        "src/utils/realistEcosystem.ts",
+        "src/components/RealistSuiteModal.tsx",
+        "server.ts"
+      ],
+      "verificationTestFiles": [
+        "src/utils/playStoreAudit.test.ts",
+        "src/utils/realistEcosystem.test.ts"
+      ]
+    },
+    {
+      "id": "D3",
+      "code": "DOMAIN-03",
+      "name": "Zero-Trust Control Planes & Liquid OS Security",
+      "sourceCount": 3,
+      "sourceIds": [
+        "SRC-12",
+        "SRC-13",
+        "SRC-14"
+      ],
+      "equivalenceSummary": "Synthesizes the GLOBAL-MODE-001 sovereign control plane, Five-Ring Ingress Barrier across 39 entry points and 4 standing daemons, and Single-Width Ed25519 authorization gate.",
+      "keyInvariants": [
+        "Every protected write requires active epoch, monotonic fencingVersion >= minFencingVersion, and valid permit",
+        "Automated background entry points default to DROP (D-Ingress/D-Peripheral) or 30s HOLD (D-Extension)",
+        "Single-Width Authorization Gate enforces widthEnforced === 1 per tool invocation"
+      ],
+      "primaryRepoFiles": [
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/serverControlPlane.ts",
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/components/IngressShieldModal.tsx"
+      ],
+      "verificationTestFiles": [
+        "src/utils/ingestionControlPlane.test.ts",
+        "src/utils/serverControlPlane.test.ts",
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ]
+    },
+    {
+      "id": "D4",
+      "code": "DOMAIN-04",
+      "name": "Embedded Engines, Rule S4 SQL AST & Vector Search",
+      "sourceCount": 8,
+      "sourceIds": [
+        "SRC-15",
+        "SRC-16",
+        "SRC-17",
+        "SRC-18",
+        "SRC-19",
+        "SRC-20",
+        "SRC-21",
+        "SRC-22"
+      ],
+      "equivalenceSummary": "Unifies SQLite WAL persistence, Rule S4 lexical SQL AST sanitization, VDBE read-only authorizers, FTS5 BM25 search, sqlite-vec/LanceDB vector cosine routing, DuckDB OLAP barriers, and native bridges.",
+      "keyInvariants": [
+        "Rule S4 rejects chained statements (;), INSERT/UPDATE/DELETE/DROP/ALTER/CREATE/TRUNCATE, and INTO OUTFILE",
+        "Pi Pipeline enforces MTU <= 1232 bytes, scanRows <= 10,000, and cosineLatencyMs <= 5.0ms SLA",
+        "Vector queries route to LanceDB/sqlite-vec while analytical aggregations route to DuckDB"
+      ],
+      "primaryRepoFiles": [
+        "src/utils/sovereignSubstrate.ts",
+        "src/utils/serverOsDatabase.ts",
+        "src/services/vectorStore.ts",
+        "an_nexus/rule_s4.py",
+        "an_nexus/vdbe_authorizer.py",
+        "an_nexus/fts5_search.py"
+      ],
+      "verificationTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts",
+        "src/utils/vectorStore.test.ts",
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ]
+    },
+    {
+      "id": "D5",
+      "code": "DOMAIN-05",
+      "name": "Linux Kernel Isolation, ZTNA & PocketHarness Gates",
+      "sourceCount": 4,
+      "sourceIds": [
+        "SRC-23",
+        "SRC-24",
+        "SRC-25",
+        "SRC-26"
+      ],
+      "equivalenceSummary": "Covers isolated sandbox execution (seccomp/VM/subprocess isolation), SO_PEERCRED peer attestation, egress proxy filtering, and PocketHarness smoke gates.",
+      "keyInvariants": [
+        "Server-side /api/tools/execute isolates untrusted code execution from host credentials",
+        "Egress proxy rejects private loopback/SSRF targets and unallowlisted domains",
+        "PocketHarness ephemeral smoke checks verify audit line parity prior to merge"
+      ],
+      "primaryRepoFiles": [
+        "server.ts",
+        "src/utils/sandboxEngine.ts",
+        "src/utils/codexToolEngine.ts",
+        "pocketharness/SKILL.md"
+      ],
+      "verificationTestFiles": [
+        "src/utils/sandboxEngine.test.ts",
+        "src/utils/codexToolEngine.test.ts"
+      ]
+    },
+    {
+      "id": "D6",
+      "code": "DOMAIN-06",
+      "name": "Deterministic Agent Runtimes, MCP & Handoff Mandates",
+      "sourceCount": 7,
+      "sourceIds": [
+        "SRC-27",
+        "SRC-28",
+        "SRC-29",
+        "SRC-30",
+        "SRC-31",
+        "SRC-32",
+        "SRC-33"
+      ],
+      "equivalenceSummary": "Establishes recursive agent execution, protocol state machine transitions (PREPARED -> SIGNED -> READ -> CONFIRMED / HALTED_VIOLATION), Duality.SI verification, LiteRT-LM allowlists, 22-tool MCP catalog, Wayopen Manifest v1.1, and A2A 24-test boundaries.",
+      "keyInvariants": [
+        "Protocol transitions halt deterministically to FAILED/HALTED_VIOLATION on AST or token failure",
+        "Master MCP Substrate registers 22 tools across 5 execution planes",
+        "Wayopen Manifest v1.1 and A2A transfer pipeline enforce all 8 operational boundaries (24/24 assertions)"
+      ],
+      "primaryRepoFiles": [
+        "src/engine/recursiveEngine.ts",
+        "src/utils/toolExecutor.ts",
+        "src/utils/sovereignSubstrate.ts",
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/components/KineticMonolithView.tsx",
+        "src/components/ModelAllowlistModal.tsx",
+        "src/components/WayopenManifestDrawer.tsx"
+      ],
+      "verificationTestFiles": [
+        "src/engine/recursiveEngine.test.ts",
+        "src/utils/toolExecutor.test.ts",
+        "src/utils/sovereignSubstrate.test.ts"
+      ]
+    },
+    {
+      "id": "D7",
+      "code": "DOMAIN-07",
+      "name": "Cryptography, RFC 8785 JCS & Tamper-Evident Auditing",
+      "sourceCount": 6,
+      "sourceIds": [
+        "SRC-34",
+        "SRC-35",
+        "SRC-36",
+        "SRC-37",
+        "SRC-38",
+        "SRC-39"
+      ],
+      "equivalenceSummary": "Implements RFC 8785 deterministic JSON Canonicalization (JCS), safe integer boundary checks (<= 2^53-1), SHA-256 content addressing, Ed25519 envelope signing, constant-time token matching, and hash-chained audit ledgers.",
+      "keyInvariants": [
+        "RFC 8785 canonicalize() rejects unsafe integers (> 2^53 - 1), NaN/Infinity, and lone UTF-16 surrogates",
+        "verifyIngressToken() executes constant-time byte XOR comparison across lengths",
+        "Append-only hash-chained ledger detects single-bit tampering at exact sequenceId"
+      ],
+      "primaryRepoFiles": [
+        "src/utils/contractRegistry.ts",
+        "src/utils/securityCrypto.ts",
+        "src/utils/clientEd25519Verifier.ts",
+        "an_nexus/jcs.py",
+        "an_nexus/digests.py",
+        "an_nexus/signing.py",
+        "an_nexus/audit_log.py"
+      ],
+      "verificationTestFiles": [
+        "src/utils/contractRegistry.test.ts",
+        "src/utils/securityCrypto.test.ts",
+        "src/utils/clientEd25519Verifier.test.ts"
+      ]
+    },
+    {
+      "id": "D8",
+      "code": "DOMAIN-08",
+      "name": "Web Gateways, Parallel Worktrees & Local-First HUD",
+      "sourceCount": 3,
+      "sourceIds": [
+        "SRC-40",
+        "SRC-41",
+        "SRC-42"
+      ],
+      "equivalenceSummary": "Delivers local-first virtual filesystem ingestion with path-traversal guards, git-style worktree commit integrity, offline PWA readiness, and the chromatic liquid-glass spatial HUD.",
+      "keyInvariants": [
+        "Virtual FS path validator blocks .. traversal, absolute system paths, and null bytes",
+        "Workspace commits compute deterministic SHA-256 tree digests via verifyCommitIntegrity()",
+        "Chromatic spatial HUD preserves central AI anchor across N/S/E/W directional panels"
+      ],
+      "primaryRepoFiles": [
+        "src/utils/onDeviceFs.ts",
+        "src/utils/versionControl.ts",
+        "src/services/snapshotPipeline.ts",
+        "src/utils/spatialNavigation.ts",
+        "src/components/panels/BentoCommandMatrix.tsx",
+        "src/components/PWAInstallButton.tsx"
+      ],
+      "verificationTestFiles": [
+        "src/utils/onDeviceFs.test.ts",
+        "src/utils/versionControl.test.ts",
+        "src/utils/spatialNavigation.test.ts"
+      ]
+    }
+  ],
+  "crossDomainFileMapping": [
+    {
+      "sourceId": "SRC-01",
+      "domainId": "D1",
+      "domainLabel": "Android & RASP",
+      "primaryFilePath": "src/utils/playStoreAudit.ts",
+      "mappedRepoFiles": [
+        "src/utils/playStoreAudit.ts",
+        "src/components/PlayStoreAuditView.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/playStoreAudit.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-02",
+      "domainId": "D1",
+      "domainLabel": "Android & RASP",
+      "primaryFilePath": "src/utils/playStoreAudit.ts",
+      "mappedRepoFiles": [
+        "src/utils/playStoreAudit.ts",
+        "an_nexus/gates.py"
+      ],
+      "relatedTestFiles": [
+        "src/utils/playStoreAudit.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-03",
+      "domainId": "D1",
+      "domainLabel": "Android & RASP",
+      "primaryFilePath": "src/utils/sovereignSubstrate.ts",
+      "mappedRepoFiles": [
+        "src/utils/sovereignSubstrate.ts",
+        "src/utils/playStoreAudit.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-04",
+      "domainId": "D1",
+      "domainLabel": "Android & RASP",
+      "primaryFilePath": "src/utils/playStoreAudit.ts",
+      "mappedRepoFiles": [
+        "src/utils/playStoreAudit.ts",
+        "src/utils/securityCrypto.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/playStoreAudit.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-05",
+      "domainId": "D1",
+      "domainLabel": "Android & RASP",
+      "primaryFilePath": "src/utils/sandboxEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/sandboxEngine.ts",
+        "src/utils/playStoreAudit.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sandboxEngine.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-06",
+      "domainId": "D2",
+      "domainLabel": "Play Billing",
+      "primaryFilePath": "src/utils/playStoreAudit.ts",
+      "mappedRepoFiles": [
+        "src/utils/playStoreAudit.ts",
+        "src/components/PlayStoreAuditView.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/playStoreAudit.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-07",
+      "domainId": "D2",
+      "domainLabel": "Play Billing",
+      "primaryFilePath": "server.ts",
+      "mappedRepoFiles": [
+        "server.ts",
+        "src/utils/playStoreAudit.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/playStoreAudit.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-08",
+      "domainId": "D2",
+      "domainLabel": "Play Billing",
+      "primaryFilePath": "server.ts",
+      "mappedRepoFiles": [
+        "server.ts",
+        "src/utils/playStoreAudit.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/playStoreAudit.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-09",
+      "domainId": "D2",
+      "domainLabel": "Play Billing",
+      "primaryFilePath": "src/utils/playStoreAudit.ts",
+      "mappedRepoFiles": [
+        "src/utils/playStoreAudit.ts",
+        "src/utils/ingestionControlPlane.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/playStoreAudit.test.ts",
+        "src/utils/ingestionControlPlane.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-10",
+      "domainId": "D2",
+      "domainLabel": "Play Billing",
+      "primaryFilePath": "src/utils/playStoreAudit.ts",
+      "mappedRepoFiles": [
+        "src/utils/playStoreAudit.ts",
+        "src/utils/realistEcosystem.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/realistEcosystem.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-11",
+      "domainId": "D2",
+      "domainLabel": "Play Billing",
+      "primaryFilePath": "src/utils/realistEcosystem.ts",
+      "mappedRepoFiles": [
+        "src/utils/realistEcosystem.ts",
+        "src/components/RealistSuiteModal.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/realistEcosystem.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-12",
+      "domainId": "D3",
+      "domainLabel": "Control Planes",
+      "primaryFilePath": "src/utils/ingestionControlPlane.ts",
+      "mappedRepoFiles": [
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/serverControlPlane.ts",
+        "docs/SOVEREIGN_SUBSTRATE.md",
+        "docs/TRUST_ZONES.md"
+      ],
+      "relatedTestFiles": [
+        "src/utils/ingestionControlPlane.test.ts",
+        "src/utils/serverControlPlane.test.ts",
+        "tests/test_auth_continuity.py"
+      ]
+    },
+    {
+      "sourceId": "SRC-13",
+      "domainId": "D3",
+      "domainLabel": "Control Planes",
+      "primaryFilePath": "src/utils/liquidArchitectureEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/components/IngressShieldModal.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-14",
+      "domainId": "D3",
+      "domainLabel": "Control Planes",
+      "primaryFilePath": "src/utils/liquidArchitectureEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/utils/sovereignSubstrate.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts",
+        "src/utils/sovereignSubstrate.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-15",
+      "domainId": "D4",
+      "domainLabel": "Embedded DBs",
+      "primaryFilePath": "src/utils/serverOsDatabase.ts",
+      "mappedRepoFiles": [
+        "src/utils/serverOsDatabase.ts",
+        "an_nexus/db_migration.py"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-16",
+      "domainId": "D4",
+      "domainLabel": "Embedded DBs",
+      "primaryFilePath": "src/utils/sovereignSubstrate.ts",
+      "mappedRepoFiles": [
+        "src/utils/sovereignSubstrate.ts",
+        "an_nexus/rule_s4.py",
+        "scripts/run_security_gates.py"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts",
+        "tests/test_an_nexus.py"
+      ]
+    },
+    {
+      "sourceId": "SRC-17",
+      "domainId": "D4",
+      "domainLabel": "Embedded DBs",
+      "primaryFilePath": "an_nexus/vdbe_authorizer.py",
+      "mappedRepoFiles": [
+        "an_nexus/vdbe_authorizer.py",
+        "src/utils/sovereignSubstrate.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts",
+        "tests/test_an_nexus.py"
+      ]
+    },
+    {
+      "sourceId": "SRC-18",
+      "domainId": "D4",
+      "domainLabel": "Embedded DBs",
+      "primaryFilePath": "an_nexus/fts5_search.py",
+      "mappedRepoFiles": [
+        "an_nexus/fts5_search.py",
+        "scripts/001_vault_fts_migration.sql",
+        "docs/FTS5_TOKENIZATION.md",
+        "docs/FTS5_CONTEXT_SEMANTIC.md",
+        "src/services/vectorStore.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/vectorStore.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-19",
+      "domainId": "D4",
+      "domainLabel": "Embedded DBs",
+      "primaryFilePath": "src/services/vectorStore.ts",
+      "mappedRepoFiles": [
+        "src/services/vectorStore.ts",
+        "src/utils/liquidArchitectureEngine.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/vectorStore.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-20",
+      "domainId": "D4",
+      "domainLabel": "Embedded DBs",
+      "primaryFilePath": "src/utils/liquidArchitectureEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/utils/serverOsDatabase.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-21",
+      "domainId": "D4",
+      "domainLabel": "Embedded DBs",
+      "primaryFilePath": "src/utils/liquidArchitectureEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/services/vectorStore.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-22",
+      "domainId": "D4",
+      "domainLabel": "Embedded DBs",
+      "primaryFilePath": "an_nexus/native/an_nexus_sqlite",
+      "mappedRepoFiles": [
+        "an_nexus/native/an_nexus_sqlite",
+        "src/utils/sovereignSubstrate.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts",
+        "tests/test_an_nexus.py"
+      ]
+    },
+    {
+      "sourceId": "SRC-23",
+      "domainId": "D5",
+      "domainLabel": "Kernel & ZTNA",
+      "primaryFilePath": "server.ts",
+      "mappedRepoFiles": [
+        "server.ts",
+        "src/utils/sandboxEngine.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sandboxEngine.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-24",
+      "domainId": "D5",
+      "domainLabel": "Kernel & ZTNA",
+      "primaryFilePath": "src/utils/liquidArchitectureEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "an_nexus/gates.py"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-25",
+      "domainId": "D5",
+      "domainLabel": "Kernel & ZTNA",
+      "primaryFilePath": "server.ts",
+      "mappedRepoFiles": [
+        "server.ts",
+        "src/utils/codexToolEngine.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/codexToolEngine.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-26",
+      "domainId": "D5",
+      "domainLabel": "Kernel & ZTNA",
+      "primaryFilePath": "pocketharness/SKILL.md",
+      "mappedRepoFiles": [
+        "pocketharness/SKILL.md",
+        "pocketharness/README.md",
+        "pocketharness/scripts/smoke_pocketharness_v2.sh",
+        "pocketharness/scripts/verify_audit_line.js"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-27",
+      "domainId": "D6",
+      "domainLabel": "Agent Runtimes",
+      "primaryFilePath": "src/engine/recursiveEngine.ts",
+      "mappedRepoFiles": [
+        "src/engine/recursiveEngine.ts",
+        "src/utils/toolExecutor.ts"
+      ],
+      "relatedTestFiles": [
+        "src/engine/recursiveEngine.test.ts",
+        "src/utils/toolExecutor.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-28",
+      "domainId": "D6",
+      "domainLabel": "Agent Runtimes",
+      "primaryFilePath": "src/utils/sovereignSubstrate.ts",
+      "mappedRepoFiles": [
+        "src/utils/sovereignSubstrate.ts",
+        "src/utils/liquidArchitectureEngine.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-29",
+      "domainId": "D6",
+      "domainLabel": "Agent Runtimes",
+      "primaryFilePath": "src/utils/liquidArchitectureEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/components/KineticMonolithView.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-30",
+      "domainId": "D6",
+      "domainLabel": "Agent Runtimes",
+      "primaryFilePath": "src/components/ModelAllowlistModal.tsx",
+      "mappedRepoFiles": [
+        "src/components/ModelAllowlistModal.tsx",
+        "src/services/freeLlmClient.ts"
+      ],
+      "relatedTestFiles": [
+        "src/services/freeLlmClient.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-31",
+      "domainId": "D6",
+      "domainLabel": "Agent Runtimes",
+      "primaryFilePath": "src/utils/sovereignSubstrate.ts",
+      "mappedRepoFiles": [
+        "src/utils/sovereignSubstrate.ts",
+        "src/utils/codexToolEngine.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts",
+        "src/utils/codexToolEngine.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-32",
+      "domainId": "D6",
+      "domainLabel": "Agent Runtimes",
+      "primaryFilePath": "src/utils/liquidArchitectureEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/components/WayopenManifestDrawer.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-33",
+      "domainId": "D6",
+      "domainLabel": "Agent Runtimes",
+      "primaryFilePath": "src/utils/liquidArchitectureEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/components/SourceInventoryModal.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-34",
+      "domainId": "D7",
+      "domainLabel": "Crypto & Audit",
+      "primaryFilePath": "src/utils/contractRegistry.ts",
+      "mappedRepoFiles": [
+        "src/utils/contractRegistry.ts",
+        "an_nexus/jcs.py"
+      ],
+      "relatedTestFiles": [
+        "src/utils/contractRegistry.test.ts",
+        "tests/test_an_nexus.py"
+      ]
+    },
+    {
+      "sourceId": "SRC-35",
+      "domainId": "D7",
+      "domainLabel": "Crypto & Audit",
+      "primaryFilePath": "src/utils/securityCrypto.ts",
+      "mappedRepoFiles": [
+        "src/utils/securityCrypto.ts",
+        "an_nexus/digests.py"
+      ],
+      "relatedTestFiles": [
+        "src/utils/securityCrypto.test.ts",
+        "tests/test_an_nexus.py"
+      ]
+    },
+    {
+      "sourceId": "SRC-36",
+      "domainId": "D7",
+      "domainLabel": "Crypto & Audit",
+      "primaryFilePath": "src/utils/clientEd25519Verifier.ts",
+      "mappedRepoFiles": [
+        "src/utils/clientEd25519Verifier.ts",
+        "an_nexus/signing.py",
+        "scripts/gen_key.py"
+      ],
+      "relatedTestFiles": [
+        "src/utils/clientEd25519Verifier.test.ts",
+        "tests/test_an_nexus.py"
+      ]
+    },
+    {
+      "sourceId": "SRC-37",
+      "domainId": "D7",
+      "domainLabel": "Crypto & Audit",
+      "primaryFilePath": "src/utils/sovereignSubstrate.ts",
+      "mappedRepoFiles": [
+        "src/utils/sovereignSubstrate.ts",
+        "an_nexus/keystore.py",
+        "docs/APPLE_SECURE_ENCLAVE.md"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-38",
+      "domainId": "D7",
+      "domainLabel": "Crypto & Audit",
+      "primaryFilePath": "src/utils/securityCrypto.ts",
+      "mappedRepoFiles": [
+        "src/utils/securityCrypto.ts",
+        "src/utils/sovereignSubstrate.ts",
+        "an_nexus/audit_log.py",
+        "scripts/audit_append.py",
+        "scripts/audit_verify.py"
+      ],
+      "relatedTestFiles": [
+        "src/utils/securityCrypto.test.ts",
+        "src/utils/sovereignSubstrate.test.ts",
+        "tests/test_an_nexus.py"
+      ]
+    },
+    {
+      "sourceId": "SRC-39",
+      "domainId": "D7",
+      "domainLabel": "Crypto & Audit",
+      "primaryFilePath": "src/utils/contractRegistry.ts",
+      "mappedRepoFiles": [
+        "src/utils/contractRegistry.ts",
+        "src/components/CoalitionHandshakeModal.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/contractRegistry.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-40",
+      "domainId": "D8",
+      "domainLabel": "Web & Spatial HUD",
+      "primaryFilePath": "src/utils/onDeviceFs.ts",
+      "mappedRepoFiles": [
+        "src/utils/onDeviceFs.ts",
+        "src/services/snapshotPipeline.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/onDeviceFs.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-41",
+      "domainId": "D8",
+      "domainLabel": "Web & Spatial HUD",
+      "primaryFilePath": "src/utils/versionControl.ts",
+      "mappedRepoFiles": [
+        "src/utils/versionControl.ts",
+        "src/components/VersionControlDrawer.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/versionControl.test.ts"
+      ]
+    },
+    {
+      "sourceId": "SRC-42",
+      "domainId": "D8",
+      "domainLabel": "Web & Spatial HUD",
+      "primaryFilePath": "src/utils/spatialNavigation.ts",
+      "mappedRepoFiles": [
+        "src/utils/spatialNavigation.ts",
+        "src/components/panels/BentoCommandMatrix.tsx",
+        "src/components/PWAInstallButton.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/spatialNavigation.test.ts",
+        "src/utils/mercuryAesthetics.test.ts"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "SRC-01",
+      "index": 1,
+      "title": "Android Release Guide",
+      "format": "Markdown",
+      "domainId": "D1",
+      "domainLabel": "Android & RASP",
+      "architecturalContribution": "Defines AAB packaging, R8/ProGuard rules, keystore environment variable injection, 16KB page alignment, and permission manifests.",
+      "primaryFilePath": "src/utils/playStoreAudit.ts",
+      "mappedRepoFiles": [
+        "src/utils/playStoreAudit.ts",
+        "src/components/PlayStoreAuditView.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/playStoreAudit.test.ts"
+      ],
+      "enforcedInvariants": [
+        "AAB package format",
+        "R8 symbol mapping",
+        "Target SDK >= 35"
+      ]
+    },
+    {
+      "id": "SRC-02",
+      "index": 2,
+      "title": "Modifying Android for security analysis",
+      "format": "PDF",
+      "domainId": "D1",
+      "domainLabel": "Android & RASP",
+      "architecturalContribution": "Evaluates OS partition modification (TWRP), SELinux precompiled policy patching, and custom analysis environments.",
+      "primaryFilePath": "src/utils/playStoreAudit.ts",
+      "mappedRepoFiles": [
+        "src/utils/playStoreAudit.ts",
+        "an_nexus/gates.py"
+      ],
+      "relatedTestFiles": [
+        "src/utils/playStoreAudit.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Release build integrity checks",
+        "Non-debuggable production manifest"
+      ]
+    },
+    {
+      "id": "SRC-03",
+      "index": 3,
+      "title": "Dynamic Code Loading on Android",
+      "format": "URL",
+      "domainId": "D1",
+      "domainLabel": "Android & RASP",
+      "architecturalContribution": "Details malware exploitation mechanics via encrypted DexClassLoader payloads and runtime reflection defenses.",
+      "primaryFilePath": "src/utils/sovereignSubstrate.ts",
+      "mappedRepoFiles": [
+        "src/utils/sovereignSubstrate.ts",
+        "src/utils/playStoreAudit.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Static allowlisted tool dispatch",
+        "No arbitrary runtime code eval"
+      ]
+    },
+    {
+      "id": "SRC-04",
+      "index": 4,
+      "title": "Detecting Rootnik, Joker, and BRATA DCL",
+      "format": "Markdown",
+      "domainId": "D1",
+      "domainLabel": "Android & RASP",
+      "architecturalContribution": "Codifies behavioral signatures and cleartext payload stagers used by drop-in malware families.",
+      "primaryFilePath": "src/utils/playStoreAudit.ts",
+      "mappedRepoFiles": [
+        "src/utils/playStoreAudit.ts",
+        "src/utils/securityCrypto.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/playStoreAudit.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Cleartext traffic blocked",
+        "Signed binary SHA-256 verification"
+      ]
+    },
+    {
+      "id": "SRC-05",
+      "index": 5,
+      "title": "Bypassing RASP & Frida Instrumentation",
+      "format": "URL",
+      "domainId": "D1",
+      "domainLabel": "Android & RASP",
+      "architecturalContribution": "Maps anti-tamper hook detection, JNI symbol checks, and server-side attestation fallback posture.",
+      "primaryFilePath": "src/utils/sandboxEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/sandboxEngine.ts",
+        "src/utils/playStoreAudit.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sandboxEngine.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Server-authoritative trust validation",
+        "Isolated runtime sandbox"
+      ]
+    },
+    {
+      "id": "SRC-06",
+      "index": 6,
+      "title": "Google Play Billing Library v7 Integration",
+      "format": "Markdown",
+      "domainId": "D2",
+      "domainLabel": "Play Billing",
+      "architecturalContribution": "Specifies ProductDetails querying, multi-offer subscription plans, and BillingClient reconnection flows.",
+      "primaryFilePath": "src/utils/playStoreAudit.ts",
+      "mappedRepoFiles": [
+        "src/utils/playStoreAudit.ts",
+        "src/components/PlayStoreAuditView.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/playStoreAudit.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Store listing & billing compliance audit"
+      ]
+    },
+    {
+      "id": "SRC-07",
+      "index": 7,
+      "title": "Real-Time Developer Notifications (RTDN)",
+      "format": "URL",
+      "domainId": "D2",
+      "domainLabel": "Play Billing",
+      "architecturalContribution": "Routes Google Cloud Pub/Sub subscription state webhooks into backend entitlement updates.",
+      "primaryFilePath": "server.ts",
+      "mappedRepoFiles": [
+        "server.ts",
+        "src/utils/playStoreAudit.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/playStoreAudit.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Webhook event signature validation"
+      ]
+    },
+    {
+      "id": "SRC-08",
+      "index": 8,
+      "title": "Server-Side Purchase Verification & Ack",
+      "format": "Markdown",
+      "domainId": "D2",
+      "domainLabel": "Play Billing",
+      "architecturalContribution": "Requires backend Play Developer API receipt validation and 3-day acknowledgment enforcement.",
+      "primaryFilePath": "server.ts",
+      "mappedRepoFiles": [
+        "server.ts",
+        "src/utils/playStoreAudit.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/playStoreAudit.test.ts"
+      ],
+      "enforcedInvariants": [
+        "No client-trusted purchase entitlements"
+      ]
+    },
+    {
+      "id": "SRC-09",
+      "index": 9,
+      "title": "Play Integrity API Attestation & Verdicts",
+      "format": "URL",
+      "domainId": "D2",
+      "domainLabel": "Play Billing",
+      "architecturalContribution": "Binds hardware-backed device integrity verdicts and Digital Asset Links SHA-256 parity to high-value calls.",
+      "primaryFilePath": "src/utils/playStoreAudit.ts",
+      "mappedRepoFiles": [
+        "src/utils/playStoreAudit.ts",
+        "src/utils/ingestionControlPlane.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/playStoreAudit.test.ts",
+        "src/utils/ingestionControlPlane.test.ts"
+      ],
+      "enforcedInvariants": [
+        "AssetLinks SHA-256 fingerprint parity"
+      ]
+    },
+    {
+      "id": "SRC-10",
+      "index": 10,
+      "title": "Subscription Lifecycle & Grace Periods",
+      "format": "Markdown",
+      "domainId": "D2",
+      "domainLabel": "Play Billing",
+      "architecturalContribution": "Models account hold, grace period, pause, and revocation transitions without privilege drift.",
+      "primaryFilePath": "src/utils/playStoreAudit.ts",
+      "mappedRepoFiles": [
+        "src/utils/playStoreAudit.ts",
+        "src/utils/realistEcosystem.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/realistEcosystem.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Deterministic entitlement state transitions"
+      ]
+    },
+    {
+      "id": "SRC-11",
+      "index": 11,
+      "title": "Commercial Licensing & Revenue Telemetry",
+      "format": "PDF",
+      "domainId": "D2",
+      "domainLabel": "Play Billing",
+      "architecturalContribution": "Connects multi-currency modeling, AI spend guardrails, and Realist commercial deployment governance.",
+      "primaryFilePath": "src/utils/realistEcosystem.ts",
+      "mappedRepoFiles": [
+        "src/utils/realistEcosystem.ts",
+        "src/components/RealistSuiteModal.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/realistEcosystem.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Spend guardrail budgets & deterministic model metrics"
+      ]
+    },
+    {
+      "id": "SRC-12",
+      "index": 12,
+      "title": "Liquid OS Sovereign Control Plane Spec",
+      "format": "Markdown",
+      "domainId": "D3",
+      "domainLabel": "Control Planes",
+      "architecturalContribution": "Establishes GLOBAL-MODE-001 (UNINITIALIZED/ACTIVE/RESTRICTED/LOCKDOWN), epoch fencing, and permit scopes.",
+      "primaryFilePath": "src/utils/ingestionControlPlane.ts",
+      "mappedRepoFiles": [
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/serverControlPlane.ts",
+        "docs/SOVEREIGN_SUBSTRATE.md",
+        "docs/TRUST_ZONES.md"
+      ],
+      "relatedTestFiles": [
+        "src/utils/ingestionControlPlane.test.ts",
+        "src/utils/serverControlPlane.test.ts",
+        "tests/test_auth_continuity.py"
+      ],
+      "enforcedInvariants": [
+        "Epoch & minFencingVersion monotonicity",
+        "Fail-closed LOCKDOWN"
+      ]
+    },
+    {
+      "id": "SRC-13",
+      "index": 13,
+      "title": "Five-Ring Ingress Barrier & Daemons",
+      "format": "Markdown",
+      "domainId": "D3",
+      "domainLabel": "Control Planes",
+      "architecturalContribution": "Catalogs 39 entry points across D-Ingress, D-Peripheral, D-Extension (30s HOLD), and D-System (LOG_ONLY).",
+      "primaryFilePath": "src/utils/liquidArchitectureEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/components/IngressShieldModal.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ],
+      "enforcedInvariants": [
+        "39 entry points enforced",
+        "Default-deny automated ingress"
+      ]
+    },
+    {
+      "id": "SRC-14",
+      "index": 14,
+      "title": "Single-Width Gate & Zero-Trust Policy",
+      "format": "PDF",
+      "domainId": "D3",
+      "domainLabel": "Control Planes",
+      "architecturalContribution": "Mandates per-query Ed25519 signing (widthEnforced === 1) inside hardware/TEE enclave boundaries.",
+      "primaryFilePath": "src/utils/liquidArchitectureEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/utils/sovereignSubstrate.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts",
+        "src/utils/sovereignSubstrate.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Width-1 signature verification on every dispatch"
+      ]
+    },
+    {
+      "id": "SRC-15",
+      "index": 15,
+      "title": "SQLite WAL Mode & Busy Timeout Concurrency",
+      "format": "Markdown",
+      "domainId": "D4",
+      "domainLabel": "Embedded DBs",
+      "architecturalContribution": "Configures WAL journaling, synchronous durability, and non-blocking read-only dbRO handles.",
+      "primaryFilePath": "src/utils/serverOsDatabase.ts",
+      "mappedRepoFiles": [
+        "src/utils/serverOsDatabase.ts",
+        "an_nexus/db_migration.py"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Read/write connection separation"
+      ]
+    },
+    {
+      "id": "SRC-16",
+      "index": 16,
+      "title": "Rule S4 Read-Only SQL AST Guard",
+      "format": "Markdown",
+      "domainId": "D4",
+      "domainLabel": "Embedded DBs",
+      "architecturalContribution": "Strips comments/string literals, blocks multi-statement semicolons, and permits only bare SELECT/WITH queries.",
+      "primaryFilePath": "src/utils/sovereignSubstrate.ts",
+      "mappedRepoFiles": [
+        "src/utils/sovereignSubstrate.ts",
+        "an_nexus/rule_s4.py",
+        "scripts/run_security_gates.py"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts",
+        "tests/test_an_nexus.py"
+      ],
+      "enforcedInvariants": [
+        "Zero mutation keywords on dbRO",
+        "Comment-obfuscation immunity"
+      ]
+    },
+    {
+      "id": "SRC-17",
+      "index": 17,
+      "title": "SQLite VDBE Authorizer Opcode Allowlist",
+      "format": "PDF",
+      "domainId": "D4",
+      "domainLabel": "Embedded DBs",
+      "architecturalContribution": "Enforces VM-level SQLite authorizer callbacks denying schema writes, pragmas, and attach operations.",
+      "primaryFilePath": "an_nexus/vdbe_authorizer.py",
+      "mappedRepoFiles": [
+        "an_nexus/vdbe_authorizer.py",
+        "src/utils/sovereignSubstrate.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts",
+        "tests/test_an_nexus.py"
+      ],
+      "enforcedInvariants": [
+        "Defense-in-depth AST + VDBE opcode restriction"
+      ]
+    },
+    {
+      "id": "SRC-18",
+      "index": 18,
+      "title": "FTS5 Full-Text Indexing & BM25 Ranking",
+      "format": "Markdown",
+      "domainId": "D4",
+      "domainLabel": "Embedded DBs",
+      "architecturalContribution": "Provides deterministic tokenizer indexing and BM25 snippet ranking across workspace documents.",
+      "primaryFilePath": "an_nexus/fts5_search.py",
+      "mappedRepoFiles": [
+        "an_nexus/fts5_search.py",
+        "scripts/001_vault_fts_migration.sql",
+        "docs/FTS5_TOKENIZATION.md",
+        "docs/FTS5_CONTEXT_SEMANTIC.md",
+        "src/services/vectorStore.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/vectorStore.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Indexed token recall with deterministic ranking"
+      ]
+    },
+    {
+      "id": "SRC-19",
+      "index": 19,
+      "title": "sqlite-vec Cosine Similarity & HNSW Routing",
+      "format": "URL",
+      "domainId": "D4",
+      "domainLabel": "Embedded DBs",
+      "architecturalContribution": "Implements embedded vector distance scoring and semantic retrieval across local artifacts.",
+      "primaryFilePath": "src/services/vectorStore.ts",
+      "mappedRepoFiles": [
+        "src/services/vectorStore.ts",
+        "src/utils/liquidArchitectureEngine.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/vectorStore.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Sub-5ms cosine similarity SLA barrier"
+      ]
+    },
+    {
+      "id": "SRC-20",
+      "index": 20,
+      "title": "DuckDB Columnar OLAP & 10k Scan Barrier",
+      "format": "Markdown",
+      "domainId": "D4",
+      "domainLabel": "Embedded DBs",
+      "architecturalContribution": "Routes heavy GROUP BY/OLAP scans to columnar execution while enforcing a 10,000-row scan cap.",
+      "primaryFilePath": "src/utils/liquidArchitectureEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/utils/serverOsDatabase.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ],
+      "enforcedInvariants": [
+        "scanRows <= 10,000",
+        "packetBytes <= 1,232 MTU"
+      ]
+    },
+    {
+      "id": "SRC-21",
+      "index": 21,
+      "title": "LanceDB Multimodal Vector Index",
+      "format": "URL",
+      "domainId": "D4",
+      "domainLabel": "Embedded DBs",
+      "architecturalContribution": "Routes HNSW/embedding predicates to LanceDB zero-copy disk-backed vector tables.",
+      "primaryFilePath": "src/utils/liquidArchitectureEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/services/vectorStore.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Pipeline target routing classification"
+      ]
+    },
+    {
+      "id": "SRC-22",
+      "index": 22,
+      "title": "Native Rust/C-ABI SQLite Kernel Bridge",
+      "format": "Markdown",
+      "domainId": "D4",
+      "domainLabel": "Embedded DBs",
+      "architecturalContribution": "Defines C-ABI native SQLite kernel hooks and zero-overhead authorizer binding under an_nexus/native.",
+      "primaryFilePath": "an_nexus/native/an_nexus_sqlite",
+      "mappedRepoFiles": [
+        "an_nexus/native/an_nexus_sqlite",
+        "src/utils/sovereignSubstrate.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts",
+        "tests/test_an_nexus.py"
+      ],
+      "enforcedInvariants": [
+        "Kernel-enforced read-only isolation"
+      ]
+    },
+    {
+      "id": "SRC-23",
+      "index": 23,
+      "title": "Linux Namespaces, Seccomp & Bubblewrap",
+      "format": "Markdown",
+      "domainId": "D5",
+      "domainLabel": "Kernel & ZTNA",
+      "architecturalContribution": "Isolates tool code execution from host filesystem, IPC, and environment secrets via strict sandboxing.",
+      "primaryFilePath": "server.ts",
+      "mappedRepoFiles": [
+        "server.ts",
+        "src/utils/sandboxEngine.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sandboxEngine.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Untrusted code isolated in VM/sandbox"
+      ]
+    },
+    {
+      "id": "SRC-24",
+      "index": 24,
+      "title": "SO_PEERCRED Unix Socket Attestation",
+      "format": "URL",
+      "domainId": "D5",
+      "domainLabel": "Kernel & ZTNA",
+      "architecturalContribution": "Binds UID/GID/PID Unix domain socket peer verification into Pi Pipeline router authorization.",
+      "primaryFilePath": "src/utils/liquidArchitectureEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "an_nexus/gates.py"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Kernel-verified caller identity"
+      ]
+    },
+    {
+      "id": "SRC-25",
+      "index": 25,
+      "title": "Zero-Trust Network Access & Egress Proxy",
+      "format": "PDF",
+      "domainId": "D5",
+      "domainLabel": "Kernel & ZTNA",
+      "architecturalContribution": "Validates outbound web_fetch URLs against SSRF/loopback ranges and enforces proxy allowlists.",
+      "primaryFilePath": "server.ts",
+      "mappedRepoFiles": [
+        "server.ts",
+        "src/utils/codexToolEngine.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/codexToolEngine.test.ts"
+      ],
+      "enforcedInvariants": [
+        "SSRF / RFC1918 block on egress fetches"
+      ]
+    },
+    {
+      "id": "SRC-26",
+      "index": 26,
+      "title": "PocketHarness Ephemeral Execution Gates",
+      "format": "Markdown",
+      "domainId": "D5",
+      "domainLabel": "Kernel & ZTNA",
+      "architecturalContribution": "Provides reproducible smoke tests and audit-line verification scripts before deployment promotion.",
+      "primaryFilePath": "pocketharness/SKILL.md",
+      "mappedRepoFiles": [
+        "pocketharness/SKILL.md",
+        "pocketharness/README.md",
+        "pocketharness/scripts/smoke_pocketharness_v2.sh",
+        "pocketharness/scripts/verify_audit_line.js"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Smoke verification gate prior to promote"
+      ]
+    },
+    {
+      "id": "SRC-27",
+      "index": 27,
+      "title": "Recursive Agent Loop & Tool Executor",
+      "format": "Markdown",
+      "domainId": "D6",
+      "domainLabel": "Agent Runtimes",
+      "architecturalContribution": "Drives multi-turn tool synthesis, strict schema validation, and deterministic transcript recording.",
+      "primaryFilePath": "src/engine/recursiveEngine.ts",
+      "mappedRepoFiles": [
+        "src/engine/recursiveEngine.ts",
+        "src/utils/toolExecutor.ts"
+      ],
+      "relatedTestFiles": [
+        "src/engine/recursiveEngine.test.ts",
+        "src/utils/toolExecutor.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Bounded recursion depth & schema-validated calls"
+      ]
+    },
+    {
+      "id": "SRC-28",
+      "index": 28,
+      "title": "Deterministic Protocol State Machine",
+      "format": "Markdown",
+      "domainId": "D6",
+      "domainLabel": "Agent Runtimes",
+      "architecturalContribution": "Enforces ordered transitions (PREPARED -> SIGNED -> READ -> CONFIRMED or HALTED_VIOLATION/FAILED).",
+      "primaryFilePath": "src/utils/sovereignSubstrate.ts",
+      "mappedRepoFiles": [
+        "src/utils/sovereignSubstrate.ts",
+        "src/utils/liquidArchitectureEngine.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts"
+      ],
+      "enforcedInvariants": [
+        "No skipping signing or gate states"
+      ]
+    },
+    {
+      "id": "SRC-29",
+      "index": 29,
+      "title": "Dual-Inference (Duality.SI) & Notepad Guard",
+      "format": "PDF",
+      "domainId": "D6",
+      "domainLabel": "Agent Runtimes",
+      "architecturalContribution": "Separates reasoning generation from cryptographic verification notepad checks via 4 verification disciplines.",
+      "primaryFilePath": "src/utils/liquidArchitectureEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/components/KineticMonolithView.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ],
+      "enforcedInvariants": [
+        "4 Verification Disciplines enforced"
+      ]
+    },
+    {
+      "id": "SRC-30",
+      "index": 30,
+      "title": "LiteRT-LM On-Device Model Allowlist",
+      "format": "URL",
+      "domainId": "D6",
+      "domainLabel": "Agent Runtimes",
+      "architecturalContribution": "Constrains edge inference to audited local model weights with capability metadata and fallback handling.",
+      "primaryFilePath": "src/components/ModelAllowlistModal.tsx",
+      "mappedRepoFiles": [
+        "src/components/ModelAllowlistModal.tsx",
+        "src/services/freeLlmClient.ts"
+      ],
+      "relatedTestFiles": [
+        "src/services/freeLlmClient.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Only allowlisted model IDs permitted"
+      ]
+    },
+    {
+      "id": "SRC-31",
+      "index": 31,
+      "title": "Codex 22-Tool MCP Substrate Catalog",
+      "format": "Markdown",
+      "domainId": "D6",
+      "domainLabel": "Agent Runtimes",
+      "architecturalContribution": "Registers all 22 MCP capabilities spanning Vault Query, Egress, Mutation, Audit, and Control Planes.",
+      "primaryFilePath": "src/utils/sovereignSubstrate.ts",
+      "mappedRepoFiles": [
+        "src/utils/sovereignSubstrate.ts",
+        "src/utils/codexToolEngine.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts",
+        "src/utils/codexToolEngine.test.ts"
+      ],
+      "enforcedInvariants": [
+        "22 tools registered across 5 planes"
+      ]
+    },
+    {
+      "id": "SRC-32",
+      "index": 32,
+      "title": "Wayopen Manifest v1.1 & Rollback Mandates",
+      "format": "Markdown",
+      "domainId": "D6",
+      "domainLabel": "Agent Runtimes",
+      "architecturalContribution": "Implements 5-stage handoff and ROLLBACK_TO_SOURCE deterministic fault recovery.",
+      "primaryFilePath": "src/utils/liquidArchitectureEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/components/WayopenManifestDrawer.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Atomic rollback on stage fault"
+      ]
+    },
+    {
+      "id": "SRC-33",
+      "index": 33,
+      "title": "A2A 24-Test Boundary & Transfer Pipeline",
+      "format": "URL",
+      "domainId": "D6",
+      "domainLabel": "Agent Runtimes",
+      "architecturalContribution": "Co-validates all 8 operational boundaries of a2a_transfer_engine.py across 24 unit assertions.",
+      "primaryFilePath": "src/utils/liquidArchitectureEngine.ts",
+      "mappedRepoFiles": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/components/SourceInventoryModal.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/liquidArchitectureEngine.test.ts"
+      ],
+      "enforcedInvariants": [
+        "24/24 boundary assertions green"
+      ]
+    },
+    {
+      "id": "SRC-34",
+      "index": 34,
+      "title": "RFC 8785 JSON Canonicalization Scheme (JCS)",
+      "format": "Markdown",
+      "domainId": "D7",
+      "domainLabel": "Crypto & Audit",
+      "architecturalContribution": "Provides canonical UTF-8 key sorting, IEEE-754 number formatting, and safe integer boundary guards.",
+      "primaryFilePath": "src/utils/contractRegistry.ts",
+      "mappedRepoFiles": [
+        "src/utils/contractRegistry.ts",
+        "an_nexus/jcs.py"
+      ],
+      "relatedTestFiles": [
+        "src/utils/contractRegistry.test.ts",
+        "tests/test_an_nexus.py"
+      ],
+      "enforcedInvariants": [
+        "Cross-runtime JS/Python JCS byte parity"
+      ]
+    },
+    {
+      "id": "SRC-35",
+      "index": 35,
+      "title": "SHA-256 Digest Trees & Content Addressing",
+      "format": "Markdown",
+      "domainId": "D7",
+      "domainLabel": "Crypto & Audit",
+      "architecturalContribution": "Computes deterministic domain-separated SHA-256 digests over manifests, files, and ledger frames.",
+      "primaryFilePath": "src/utils/securityCrypto.ts",
+      "mappedRepoFiles": [
+        "src/utils/securityCrypto.ts",
+        "an_nexus/digests.py"
+      ],
+      "relatedTestFiles": [
+        "src/utils/securityCrypto.test.ts",
+        "tests/test_an_nexus.py"
+      ],
+      "enforcedInvariants": [
+        "Domain-separated 0x00 frame digests"
+      ]
+    },
+    {
+      "id": "SRC-36",
+      "index": 36,
+      "title": "Ed25519 Asymmetric Envelope Signing",
+      "format": "URL",
+      "domainId": "D7",
+      "domainLabel": "Crypto & Audit",
+      "architecturalContribution": "Verifies detached Ed25519 signatures over canonical evidence envelopes and edge deployment receipts.",
+      "primaryFilePath": "src/utils/clientEd25519Verifier.ts",
+      "mappedRepoFiles": [
+        "src/utils/clientEd25519Verifier.ts",
+        "an_nexus/signing.py",
+        "scripts/gen_key.py"
+      ],
+      "relatedTestFiles": [
+        "src/utils/clientEd25519Verifier.test.ts",
+        "tests/test_an_nexus.py"
+      ],
+      "enforcedInvariants": [
+        "WebCrypto & Node Ed25519 verification parity"
+      ]
+    },
+    {
+      "id": "SRC-37",
+      "index": 37,
+      "title": "Constant-Time Token & Keystore Hygiene",
+      "format": "Markdown",
+      "domainId": "D7",
+      "domainLabel": "Crypto & Audit",
+      "architecturalContribution": "Eliminates timing side-channels in bearer verification and keeps private keys isolated server-side.",
+      "primaryFilePath": "src/utils/sovereignSubstrate.ts",
+      "mappedRepoFiles": [
+        "src/utils/sovereignSubstrate.ts",
+        "an_nexus/keystore.py",
+        "docs/APPLE_SECURE_ENCLAVE.md"
+      ],
+      "relatedTestFiles": [
+        "src/utils/sovereignSubstrate.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Constant-time XOR equality",
+        "Zero client secret exposure"
+      ]
+    },
+    {
+      "id": "SRC-38",
+      "index": 38,
+      "title": "Hash-Chained Append-Only Audit Ledger",
+      "format": "PDF",
+      "domainId": "D7",
+      "domainLabel": "Crypto & Audit",
+      "architecturalContribution": "Links sequential ledger entries via previousHash + payloadDigest to prove tamper-evident history.",
+      "primaryFilePath": "src/utils/securityCrypto.ts",
+      "mappedRepoFiles": [
+        "src/utils/securityCrypto.ts",
+        "src/utils/sovereignSubstrate.ts",
+        "an_nexus/audit_log.py",
+        "scripts/audit_append.py",
+        "scripts/audit_verify.py"
+      ],
+      "relatedTestFiles": [
+        "src/utils/securityCrypto.test.ts",
+        "src/utils/sovereignSubstrate.test.ts",
+        "tests/test_an_nexus.py"
+      ],
+      "enforcedInvariants": [
+        "Full hash-chain verification from genesis"
+      ]
+    },
+    {
+      "id": "SRC-39",
+      "index": 39,
+      "title": "Coalition Handshake & Evidence Contracts",
+      "format": "Markdown",
+      "domainId": "D7",
+      "domainLabel": "Crypto & Audit",
+      "architecturalContribution": "Enforces AN-EVC-001 schema 1.0.0 structural checks and explicit NOT_RUN verification boundary claims.",
+      "primaryFilePath": "src/utils/contractRegistry.ts",
+      "mappedRepoFiles": [
+        "src/utils/contractRegistry.ts",
+        "src/components/CoalitionHandshakeModal.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/contractRegistry.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Honest authority boundary separation"
+      ]
+    },
+    {
+      "id": "SRC-40",
+      "index": 40,
+      "title": "Local-First Virtual FS & Snapshot Pipeline",
+      "format": "Markdown",
+      "domainId": "D8",
+      "domainLabel": "Web & Spatial HUD",
+      "architecturalContribution": "Persists local workspace trees and snapshots while blocking directory traversal during ingestion.",
+      "primaryFilePath": "src/utils/onDeviceFs.ts",
+      "mappedRepoFiles": [
+        "src/utils/onDeviceFs.ts",
+        "src/services/snapshotPipeline.ts"
+      ],
+      "relatedTestFiles": [
+        "src/utils/onDeviceFs.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Path traversal & null-byte rejection"
+      ]
+    },
+    {
+      "id": "SRC-41",
+      "index": 41,
+      "title": "Parallel Worktree Versioning & Commit Integrity",
+      "format": "URL",
+      "domainId": "D8",
+      "domainLabel": "Web & Spatial HUD",
+      "architecturalContribution": "Tracks immutable workspace snapshots, parent hashes, and diffs across parallel worktrees.",
+      "primaryFilePath": "src/utils/versionControl.ts",
+      "mappedRepoFiles": [
+        "src/utils/versionControl.ts",
+        "src/components/VersionControlDrawer.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/versionControl.test.ts"
+      ],
+      "enforcedInvariants": [
+        "SHA-256 commit & tree digest verification"
+      ]
+    },
+    {
+      "id": "SRC-42",
+      "index": 42,
+      "title": "Chromatic Liquid-Glass Spatial HUD & PWA",
+      "format": "Markdown",
+      "domainId": "D8",
+      "domainLabel": "Web & Spatial HUD",
+      "architecturalContribution": "Presents the central AI anchor surrounded by North/South/East/West panels, 9-tile Bento matrix, and offline PWA.",
+      "primaryFilePath": "src/utils/spatialNavigation.ts",
+      "mappedRepoFiles": [
+        "src/utils/spatialNavigation.ts",
+        "src/components/panels/BentoCommandMatrix.tsx",
+        "src/components/PWAInstallButton.tsx"
+      ],
+      "relatedTestFiles": [
+        "src/utils/spatialNavigation.test.ts",
+        "src/utils/mercuryAesthetics.test.ts"
+      ],
+      "enforcedInvariants": [
+        "Single spatial AI anchor across directional transitions"
+      ]
+    }
+  ]
+}
