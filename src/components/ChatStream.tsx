@@ -1,23 +1,33 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { ChatMessage, ToolCall, ProjectFile } from '../types';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { ChatMessage, ProjectFile } from '../types';
 import { ToolCallCard } from './ToolCallCard';
 import { CodeBlock } from './CodeBlock';
 import { extractFilesFromResponse } from '../utils/toolExecutor';
 import {
-  Send,
+  applyFileMentionAtCursor,
+  createVoiceDictationController,
+  detectAtMentionQuery,
+  getSpeechRecognitionCtor,
+  insertTranscriptAtCursor,
+  type VoiceDictationSessionManager,
+} from '../utils/voiceDictation';
+import {
   Mic,
-  Image as ImageIcon,
-  Sparkles,
-  Plus,
   Check,
-  Play,
   Loader2,
   ArrowUp,
   Zap,
   AtSign,
   FileCode,
+  Sparkles,
 } from 'lucide-react';
-import { MercurySphere } from './MercurySphere';
+import {
+  loadQuickCommands,
+  saveQuickCommands,
+  type QuickCommandItem,
+} from '../utils/inspireSearchRouter';
+import { InspireCommandDrawer } from './InspireCommandDrawer';
+import { MercurySphere, type MercuryVoiceState } from './MercurySphere';
 import { MercuryEdgeRipple } from './MercuryEdgeRipple';
 import { MercuryTooltip } from './MercuryTooltip';
 import { MercuryFrameGlow } from './MercuryFrameGlow';
@@ -29,7 +39,7 @@ interface ChatStreamProps {
   isLoading: boolean;
   selectedPersona: string;
   onSelectPersona: (persona: string) => void;
-  onRunInCanvas: (code: string) => void;
+  onRunInCanvas: (code: string, language?: string, filepath?: string) => void;
   onApplyToFile: (filepath: string, code: string) => void;
   onApplyAllFiles: (files: { path: string; content: string }[]) => void;
   activeModelName: string;
@@ -70,21 +80,75 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
 }) => {
   const [inputPrompt, setInputPrompt] = useState('');
   const [isRecording, setIsRecording] = useState(false);
-  const [speechSupported, setSpeechSupported] = useState(true);
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState('');
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const [showFilePicker, setShowFilePicker] = useState(false);
   const [atFilter, setAtFilter] = useState('');
+  const [highlightedFileIndex, setHighlightedFileIndex] = useState(0);
+  const [quickCommands, setQuickCommands] = useState<QuickCommandItem[]>(() => loadQuickCommands());
+  const [inspireOpen, setInspireOpen] = useState(false);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const filePickerItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const voiceControllerRef = useRef<VoiceDictationSessionManager | null>(null);
   const prevMessageCountRef = useRef<number>(messages.length);
+
   const { frameRef: streamFrameRef, glowHandlers: streamGlowHandlers } = useMercuryFrameGlow<HTMLDivElement>();
   const { frameRef: crestFrameRef, glowHandlers: crestGlowHandlers } = useMercuryFrameGlow<HTMLDivElement>();
   const { frameRef: composerFrameRef, glowHandlers: composerGlowHandlers } = useMercuryFrameGlow<HTMLFormElement>();
 
+  const matchingFiles = useMemo(
+    () => files.filter((f) => f.path.toLowerCase().includes(atFilter)),
+    [files, atFilter]
+  );
+
+  const scopedMentions = useMemo(() => {
+    const matches = Array.from(inputPrompt.matchAll(/@([a-zA-Z0-9_./-]+)/g)).map((m) => m[1]);
+    return Array.from(new Set(matches));
+  }, [inputPrompt]);
+
+  const appendFinalSegmentAtCursor = useCallback((spokenSegment: string) => {
+    const el = textareaRef.current;
+    const start = el?.selectionStart;
+    const end = el?.selectionEnd;
+
+    setInputPrompt((prev) => {
+      const { nextValue, nextCursor } = insertTranscriptAtCursor(prev, spokenSegment, start, end);
+      if (el) {
+        requestAnimationFrame(() => {
+          el.focus();
+          el.setSelectionRange(nextCursor, nextCursor);
+        });
+      }
+      return nextValue;
+    });
+  }, []);
+
+  useEffect(() => {
+    setSpeechSupported(Boolean(getSpeechRecognitionCtor()));
+
+    const controller = createVoiceDictationController({
+      onRecordingChange: setIsRecording,
+      onInterimTranscript: setInterimTranscript,
+      onFinalTranscript: appendFinalSegmentAtCursor,
+      onError: setVoiceError,
+      onSupportChange: setSpeechSupported,
+    });
+    voiceControllerRef.current = controller;
+
+    return () => {
+      controller.destroy();
+      voiceControllerRef.current = null;
+    };
+  }, [appendFinalSegmentAtCursor]);
+
   // Sync external prompt when passed (e.g. from Inspect mode or File Explorer)
   useEffect(() => {
     if (externalPrompt) {
-      setInputPrompt((prev) => (prev ? prev + ' ' + externalPrompt : externalPrompt));
-      if (onClearExternalPrompt) onClearExternalPrompt();
+      setInputPrompt((prev) => (prev ? `${prev} ${externalPrompt}` : externalPrompt));
+      onClearExternalPrompt?.();
       textareaRef.current?.focus();
     }
   }, [externalPrompt, onClearExternalPrompt]);
@@ -97,17 +161,122 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
     prevMessageCountRef.current = messages.length;
   }, [messages.length, isLoading]);
 
+  // Keep highlighted @file option visible during smooth keyboard navigation
+  useEffect(() => {
+    if (!showFilePicker || matchingFiles.length === 0) return;
+    const clampedIndex = Math.max(0, Math.min(highlightedFileIndex, matchingFiles.length - 1));
+    if (clampedIndex !== highlightedFileIndex) {
+      setHighlightedFileIndex(clampedIndex);
+      return;
+    }
+    filePickerItemRefs.current[clampedIndex]?.scrollIntoView({ block: 'nearest' });
+  }, [showFilePicker, highlightedFileIndex, matchingFiles.length]);
+
+  const handleToggleVoice = useCallback(() => {
+    voiceControllerRef.current?.toggle();
+  }, []);
+
+  const handleSaveQuickCommands = useCallback((next: QuickCommandItem[]) => {
+    setQuickCommands(next);
+    saveQuickCommands(next);
+  }, []);
+
+  const handleInsertFromInspire = useCallback(
+    (text: string, mode: 'append' | 'replace' = 'append') => {
+      setInputPrompt((prev) => {
+        if (mode === 'replace' || !prev.trim()) return text;
+        return `${prev.trim()}\n${text}`;
+      });
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    },
+    []
+  );
+
+  const handleRunChainedSequence = useCallback(
+    async (steps: QuickCommandItem[], suggestedPersonaName?: string) => {
+      const targetPersona = suggestedPersonaName || selectedPersona;
+      if (suggestedPersonaName) {
+        onSelectPersona(suggestedPersonaName);
+      }
+      for (const step of steps) {
+        await onSendMessage(step.prompt, targetPersona);
+      }
+    },
+    [onSelectPersona, onSendMessage, selectedPersona]
+  );
+
+  const handleSelectMentionFile = useCallback(
+    (filePath: string) => {
+      const el = textareaRef.current;
+      const cursorPos = el?.selectionStart ?? inputPrompt.length;
+      const { nextValue, nextCursor } = applyFileMentionAtCursor(inputPrompt, filePath, cursorPos);
+      setInputPrompt(nextValue);
+      setShowFilePicker(false);
+      setHighlightedFileIndex(0);
+      if (el) {
+        requestAnimationFrame(() => {
+          el.focus();
+          el.setSelectionRange(nextCursor, nextCursor);
+        });
+      }
+    },
+    [inputPrompt]
+  );
+
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!inputPrompt.trim() || isLoading) return;
 
+    if (voiceControllerRef.current?.isListening()) {
+      voiceControllerRef.current.stop();
+    }
+
     const text = inputPrompt.trim();
     setInputPrompt('');
+    setInterimTranscript('');
     setShowFilePicker(false);
+    setHighlightedFileIndex(0);
     await onSendMessage(text, selectedPersona);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Zero-latency hands-free dictation shortcut: Alt+V or Cmd/Ctrl+Shift+M
+    if (
+      (e.altKey && e.key.toLowerCase() === 'v') ||
+      ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'm')
+    ) {
+      if (speechSupported && !isLoading) {
+        e.preventDefault();
+        handleToggleVoice();
+      }
+      return;
+    }
+
+    // Ultra-smooth keyboard navigation when @file picker is open
+    if (showFilePicker && matchingFiles.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setHighlightedFileIndex((prev) => (prev + 1) % matchingFiles.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setHighlightedFileIndex((prev) => (prev - 1 + matchingFiles.length) % matchingFiles.length);
+        return;
+      }
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
+        e.preventDefault();
+        const picked = matchingFiles[highlightedFileIndex] ?? matchingFiles[0];
+        if (picked) handleSelectMentionFile(picked.path);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setShowFilePicker(false);
+        return;
+      }
+    }
+
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSubmit();
@@ -118,86 +287,24 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
     const val = e.target.value;
     setInputPrompt(val);
 
-    const cursorPos = e.target.selectionStart;
-    const textBeforeCursor = val.slice(0, cursorPos);
-    const atIndex = textBeforeCursor.lastIndexOf('@');
-
-    if (atIndex !== -1 && (atIndex === 0 || /\s/.test(textBeforeCursor[atIndex - 1]))) {
-      const query = textBeforeCursor.slice(atIndex + 1);
-      if (!/\s/.test(query)) {
-        setShowFilePicker(true);
-        setAtFilter(query.toLowerCase());
-        return;
-      }
-    }
-    setShowFilePicker(false);
-  };
-
-  const handleSelectMentionFile = (filePath: string) => {
-    const cursorPos = textareaRef.current?.selectionStart || inputPrompt.length;
-    const textBeforeCursor = inputPrompt.slice(0, cursorPos);
-    const textAfterCursor = inputPrompt.slice(cursorPos);
-    const atIndex = textBeforeCursor.lastIndexOf('@');
-
-    if (atIndex !== -1) {
-      const newText = textBeforeCursor.slice(0, atIndex) + '@' + filePath + ' ' + textAfterCursor;
-      setInputPrompt(newText);
-    } else {
-      setInputPrompt(inputPrompt + ' @' + filePath + ' ');
-    }
-    setShowFilePicker(false);
-    textareaRef.current?.focus();
-  };
-
-  // Microphone Audio Speech-to-Text
-  const handleToggleVoice = () => {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setIsRecording(true);
-      setTimeout(() => {
-        setIsRecording(false);
-        setInputPrompt('Generate a responsive analytics dashboard with Hono D1 and live charts.');
-      }, 1500);
+    const mention = detectAtMentionQuery(val, e.target.selectionStart);
+    if (mention) {
+      setShowFilePicker(true);
+      setAtFilter(mention.query);
+      setHighlightedFileIndex(0);
       return;
     }
-
-    try {
-      if (isRecording) {
-        setIsRecording(false);
-        return;
-      }
-
-      const recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = false;
-      recognition.lang = 'en-US';
-
-      recognition.onstart = () => setIsRecording(true);
-      recognition.onresult = (event: any) => {
-        const transcript = event.results[0][0].transcript;
-        setInputPrompt((prev) => (prev ? prev + ' ' + transcript : transcript));
-        setIsRecording(false);
-      };
-      recognition.onerror = () => setIsRecording(false);
-      recognition.onend = () => setIsRecording(false);
-
-      recognition.start();
-    } catch {
-      setIsRecording(false);
-    }
+    setShowFilePicker(false);
   };
 
-  // Helper to render message content with embedded ToolCall cards and Code blocks
   const renderMessageContent = (msg: ChatMessage) => {
     if (msg.sender === 'user') {
       return <div className="text-sm text-slate-100 whitespace-pre-wrap">{msg.content}</div>;
     }
 
-    // Assistant message: extract files
     const { files: parsedFiles } = extractFilesFromResponse(msg.content);
-
-    // Split markdown by code blocks to interleave text and CodeBlock components
-    const codeBlockRegex = /```([a-zA-Z0-9_-]+)?(?:\s+(?:<!--|\/\/|\/\*)\s*filepath:\s*([^\s*>-]+)\s*(?:-->|\*\/)?)?\n([\s\S]*?)```/g;
+    const codeBlockRegex =
+      /```([a-zA-Z0-9_-]+)?(?:\s+(?:<!--|\/\/|\/\*)\s*filepath:\s*([^\s*>-]+)\s*(?:-->|\*\/)?)?\n([\s\S]*?)```/g;
     const parts: React.ReactNode[] = [];
     let lastIndex = 0;
     let match: RegExpExecArray | null;
@@ -206,7 +313,10 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
       const textBefore = msg.content.substring(lastIndex, match.index).trim();
       if (textBefore) {
         parts.push(
-          <div key={`text-${lastIndex}`} className="text-sm text-slate-200 leading-relaxed whitespace-pre-wrap my-2">
+          <div
+            key={`text-${lastIndex}`}
+            className="text-sm text-slate-200 leading-relaxed whitespace-pre-wrap my-2"
+          >
             {textBefore}
           </div>
         );
@@ -233,7 +343,7 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
     const trailingText = msg.content.substring(lastIndex).trim();
     if (trailingText) {
       parts.push(
-        <div key={`text-end`} className="text-sm text-slate-200 leading-relaxed whitespace-pre-wrap my-2">
+        <div key="text-end" className="text-sm text-slate-200 leading-relaxed whitespace-pre-wrap my-2">
           {trailingText}
         </div>
       );
@@ -241,7 +351,6 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
 
     return (
       <div className="space-y-2">
-        {/* Render Model Tool Calls if any (Radix-style collapsible timeline cards) */}
         {msg.toolCalls && msg.toolCalls.length > 0 && (
           <div className="space-y-1 mb-3">
             <div className="text-[11px] font-mono text-slate-400 font-semibold uppercase tracking-wider flex items-center gap-1.5">
@@ -249,14 +358,13 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
               <span>Model Tool Executions ({msg.toolCalls.length})</span>
             </div>
             {msg.toolCalls.map((tc) => (
-              <ToolCallCard key={tc.id} toolCall={tc} />
+              <ToolCallCard key={tc.id} toolCall={tc} onRunInCanvas={onRunInCanvas} />
             ))}
           </div>
         )}
 
         {parts.length > 0 ? parts : <div className="text-sm text-slate-200">{msg.content}</div>}
 
-        {/* Quick Batch Apply Bar if files were generated */}
         {parsedFiles.length > 0 && (
           <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs gap-2">
             <span className="text-slate-300 font-mono">
@@ -276,7 +384,11 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
     );
   };
 
-  const matchingFiles = files.filter((f) => f.path.toLowerCase().includes(atFilter));
+  const focalVoiceState: MercuryVoiceState = isRecording
+    ? 'listening'
+    : isLoading
+      ? 'speaking'
+      : 'standby';
 
   return (
     <div
@@ -286,8 +398,9 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
       className="relative flex flex-col h-full bg-transparent text-slate-100 overflow-hidden"
     >
       <MercuryFrameGlow />
+
       {/* Persona Presets Bar (Tier 1 Glass) */}
-      <div className="relative z-10 flex items-center gap-1.5 p-2 glass-surface-1 border-x-0 border-t-0 overflow-x-auto scrollbar-none shrink-0">
+      <div className="relative z-10 flex items-center gap-1.5 p-2 glass-surface-1 border-x-0 border-t-0 overflow-x-auto scrollbar-none overscroll-x-contain shrink-0">
         <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider pl-1.5 mr-1 shrink-0">
           Codex Persona:
         </span>
@@ -320,7 +433,8 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
           <MercuryEdgeRipple variant="dual" delaySeconds={6.0} durationSeconds={14} rx={20} />
           <MercurySphere
             size="focal"
-            isActive={isLoading}
+            isActive={isLoading || isRecording}
+            voiceState={focalVoiceState}
             label="MercurySi Core Sphere"
           />
           <div className="relative z-10 min-w-0 flex-1">
@@ -343,8 +457,7 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
       </div>
 
       {/* Message Stream */}
-      <div className="relative z-10 flex-1 overflow-y-auto p-4 space-y-5">
-
+      <div className="relative z-10 flex-1 overflow-y-auto overscroll-contain p-4 space-y-5">
         {messages.map((msg) => {
           const isUser = msg.sender === 'user';
           return (
@@ -358,9 +471,7 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
 
               <div
                 className={`mercury-crest-panel max-w-2xl rounded-2xl p-4 transition-all ${
-                  isUser
-                    ? 'glass-bubble-user text-slate-100'
-                    : 'glass-surface-2 text-slate-100'
+                  isUser ? 'glass-bubble-user text-slate-100' : 'glass-surface-2 text-slate-100'
                 }`}
               >
                 {!isUser && (
@@ -390,10 +501,15 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
           );
         })}
 
-        {/* Loading Indicator (Tier 2 Glass) */}
         {isLoading && (
           <div className="flex items-start gap-3">
-            <MercurySphere size="sm" isActive label="Codex Synthesizing" className="mt-0.5" />
+            <MercurySphere
+              size="sm"
+              isActive
+              voiceState="speaking"
+              label="Codex Synthesizing"
+              className="mt-0.5"
+            />
             <div className="mercury-crest-panel relative p-4 rounded-2xl glass-surface-2 text-slate-100 text-sm flex items-center justify-between gap-4 flex-1 max-w-2xl">
               <MercuryEdgeRipple variant="green" delaySeconds={0.2} durationSeconds={8} rx={18} />
               <div className="relative z-10 flex items-center gap-3 min-w-0">
@@ -428,27 +544,74 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
       {/* Floating Tier 3 Wish Composer Pinned at Bottom */}
       <div className="p-3.5 pt-2 bg-gradient-to-t from-[#060810]/90 via-[#060810]/40 to-transparent relative shrink-0">
         {showFilePicker && matchingFiles.length > 0 && (
-          <div className="mercury-crest-panel absolute bottom-full left-4 right-4 mb-2 glass-surface-2 rounded-2xl p-2 z-30 max-h-48 overflow-y-auto animate-fadeIn">
-            <div className="text-[10px] font-bold text-slate-300 uppercase tracking-wider px-2 py-1 flex items-center gap-1">
-              <AtSign className="w-3 h-3 text-cyan-400" />
-              <span>Reference Sandbox File (/home/user/webapp):</span>
+          <div
+            role="listbox"
+            aria-label="Workspace file mentions"
+            className="mercury-crest-panel absolute bottom-full left-4 right-4 mb-2 glass-surface-2 rounded-2xl p-2 z-30 max-h-48 overflow-y-auto overscroll-contain animate-fadeIn"
+          >
+            <div className="text-[10px] font-bold text-slate-300 uppercase tracking-wider px-2 py-1 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1">
+                <AtSign className="w-3 h-3 text-cyan-400" />
+                <span>Reference Sandbox File (/home/user/webapp)</span>
+              </span>
+              <span className="font-mono text-[9px] text-slate-400 normal-case">
+                ↑↓ navigate · Tab/Enter select
+              </span>
             </div>
             <div className="space-y-0.5 mt-1">
-              {matchingFiles.map((f) => (
-                <button
-                  key={f.path}
-                  type="button"
-                  onClick={() => handleSelectMentionFile(f.path)}
-                  className="mercury-press w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs font-mono text-slate-200 hover:bg-white/10 hover:text-cyan-200 cursor-pointer"
-                >
-                  <FileCode className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                  <span className="truncate">{f.path}</span>
-                  <span className="text-[10px] text-slate-400 ml-auto shrink-0 font-sans">
-                    {(f.content.length / 1024).toFixed(1)} KB
-                  </span>
-                </button>
-              ))}
+              {matchingFiles.map((f, index) => {
+                const isHighlighted = index === highlightedFileIndex;
+                return (
+                  <button
+                    key={f.path}
+                    ref={(el) => {
+                      filePickerItemRefs.current[index] = el;
+                    }}
+                    type="button"
+                    role="option"
+                    aria-selected={isHighlighted}
+                    onMouseEnter={() => setHighlightedFileIndex(index)}
+                    onClick={() => handleSelectMentionFile(f.path)}
+                    className={`mercury-press w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs font-mono cursor-pointer ${
+                      isHighlighted
+                        ? 'bg-cyan-500/20 border border-cyan-400/40 text-cyan-100'
+                        : 'text-slate-200 hover:bg-white/10 hover:text-cyan-200 border border-transparent'
+                    }`}
+                  >
+                    <FileCode className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                    <span className="truncate">{f.path}</span>
+                    <span className="text-[10px] text-slate-400 ml-auto shrink-0 font-sans">
+                      {(f.content.length / 1024).toFixed(1)} KB
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+          </div>
+        )}
+
+        {interimTranscript && (
+          <div
+            aria-live="polite"
+            className="mb-2 rounded-xl border border-cyan-400/25 bg-slate-950/85 px-3 py-1.5 text-xs italic text-cyan-100/90"
+          >
+            {interimTranscript}
+          </div>
+        )}
+
+        {voiceError && (
+          <div
+            role="alert"
+            className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-950/60 px-3 py-1.5 text-xs text-amber-200"
+          >
+            <span>{voiceError}</span>
+            <button
+              type="button"
+              onClick={() => setVoiceError(null)}
+              className="text-[11px] font-mono underline hover:text-white cursor-pointer"
+            >
+              Dismiss
+            </button>
           </div>
         )}
 
@@ -461,40 +624,55 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
         >
           <MercuryFrameGlow />
           <MercuryEdgeRipple variant="dual" delaySeconds={8.5} durationSeconds={15} rx={18} />
+
+          {(scopedMentions.length > 0 || isRecording) && (
+            <div className="relative z-10 flex items-center justify-between gap-2 px-1.5 pb-1.5 mb-1 border-b border-white/10 text-[10px] font-mono text-slate-400">
+              <span className="truncate">
+                {scopedMentions.length > 0
+                  ? `Contract Scope: ${scopedMentions.join(', ')}`
+                  : 'Unfiltered Voice Capture Active (Alt+V to stop)'}
+              </span>
+              <span className={isRecording ? 'text-cyan-300 shrink-0' : 'text-slate-500 shrink-0'}>
+                {isRecording ? 'MIC LIVE' : 'SCOPED'}
+              </span>
+            </div>
+          )}
+
           <textarea
             ref={textareaRef}
             value={inputPrompt}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
-            placeholder="Ask Codex... (e.g. 'Build an interactive dashboard with Hono and Cloudflare D1' or type @ to reference file)"
+            placeholder="Ask Codex... (e.g. 'Build an interactive dashboard with Hono and Cloudflare D1' · @ for files · Alt+V voice)"
             rows={2}
             className="relative z-10 w-full bg-transparent text-sm text-slate-100 placeholder-slate-400 resize-none focus:outline-none p-1.5 font-sans leading-relaxed"
           />
 
           <div className="relative z-10 flex items-center justify-between pt-2 border-t border-white/10 mt-1 gap-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-              {/* Quick Template Prompt suggestions */}
-              <button
-                type="button"
-                onClick={() => setInputPrompt('Add a Hono API endpoint /api/users with D1 database query and KV caching.')}
-                className="mercury-press hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 text-xs cursor-pointer whitespace-nowrap"
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none overscroll-x-contain">
+              {quickCommands.slice(0, 3).map((cmd) => (
+                <button
+                  key={cmd.id}
+                  type="button"
+                  onClick={() => handleInsertFromInspire(cmd.prompt, 'replace')}
+                  className="mercury-press hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 text-xs cursor-pointer whitespace-nowrap"
+                >
+                  {cmd.label}
+                </button>
+              ))}
+              <MercuryTooltip
+                content="Open Inspire AI Search, Tri-Branch 5x Recursion & Quick Command Library"
+                placement="top"
               >
-                + Hono D1 API
-              </button>
-              <button
-                type="button"
-                onClick={() => setInputPrompt('Configure Cloudflare R2 object storage upload endpoint in /home/user/webapp/src/index.ts')}
-                className="mercury-press hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 text-xs cursor-pointer whitespace-nowrap"
-              >
-                + R2 Upload
-              </button>
-              <button
-                type="button"
-                onClick={() => setInputPrompt('Deploy application to Genspark Hosting with automatic SSL and D1 provisioning')}
-                className="mercury-press hidden lg:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 text-xs cursor-pointer whitespace-nowrap"
-              >
-                + Genspark Edge
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setInspireOpen(true)}
+                  className="mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-200 text-xs font-medium cursor-pointer whitespace-nowrap"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+                  <span>Inspire AI Search</span>
+                </button>
+              </MercuryTooltip>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
@@ -513,22 +691,31 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
                     }`}
                     aria-pressed={autonomousMode}
                   >
-                    <Zap className={`w-3.5 h-3.5 ${autonomousMode ? 'text-cyan-300' : 'text-slate-400'}`} />
+                    <Zap
+                      className={`w-3.5 h-3.5 ${autonomousMode ? 'text-cyan-300' : 'text-slate-400'}`}
+                    />
                     <span>{autonomousMode ? 'Auto-Loop ON' : 'Single-Shot'}</span>
                   </button>
                 </MercuryTooltip>
               )}
 
-              {/* Audio Microphone STT button */}
               <MercuryTooltip
-                content={isRecording ? 'Listening — tap or click to stop' : 'Speak a voice prompt'}
+                content={
+                  !speechSupported
+                    ? 'Web Speech API unavailable in this browser'
+                    : isRecording
+                      ? 'Listening — tap, click, or press Alt+V to stop'
+                      : 'Speak an unfiltered voice prompt (Alt+V)'
+                }
                 placement="top"
               >
                 <button
                   type="button"
                   onClick={handleToggleVoice}
+                  disabled={!speechSupported || isLoading}
+                  aria-pressed={isRecording}
                   aria-label={isRecording ? 'Stop voice recording' : 'Transcribe voice prompt'}
-                  className={`mercury-press p-2 rounded-xl cursor-pointer ${
+                  className={`mercury-press p-2 rounded-xl cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                     isRecording
                       ? 'bg-rose-600/90 border border-rose-300/40 text-white'
                       : 'glass-surface-2 text-slate-200'
@@ -538,9 +725,12 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
                 </button>
               </MercuryTooltip>
 
-              {/* Build button */}
               <MercuryTooltip
-                content={autonomousMode ? 'Run autonomous RecursiveEngine loop' : 'Synthesize and build prompt'}
+                content={
+                  autonomousMode
+                    ? 'Run autonomous RecursiveEngine loop'
+                    : 'Synthesize and build prompt'
+                }
                 placement="top"
               >
                 <button
@@ -556,6 +746,20 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
           </div>
         </form>
       </div>
+
+      <InspireCommandDrawer
+        isOpen={inspireOpen}
+        onClose={() => setInspireOpen(false)}
+        currentPrompt={inputPrompt}
+        activePersonaName={selectedPersona}
+        filePaths={files.map((f) => f.path)}
+        commands={quickCommands}
+        onSaveCommands={handleSaveQuickCommands}
+        onInsertPrompt={handleInsertFromInspire}
+        onSelectPersona={onSelectPersona}
+        onRunChainedSequence={handleRunChainedSequence}
+        isExecuting={isLoading}
+      />
     </div>
   );
 };

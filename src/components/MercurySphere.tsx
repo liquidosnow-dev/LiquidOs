@@ -1,78 +1,78 @@
 import React from 'react';
+import liquidOsOneLogo from '../assets/images/liquidos_one_logo_1795968114855.jpg';
+
+export type MercuryVoiceState = 'standby' | 'listening' | 'speaking';
 
 interface MercurySphereProps {
   size?: 'xs' | 'sm' | 'md' | 'focal';
   isActive?: boolean;
+  voiceState?: MercuryVoiceState;
   label?: string;
   className?: string;
 }
 
 /**
- * Sculpted liquid-mercury focal sphere with curved upper glass crest
- * and gently shifting specular silver reflections.
+ * LiquidOS ONE sculpted liquid-mercury & Liquid Glass emblem with
+ * concentric acoustic wave readiness for native voice recognition.
  */
 export const MercurySphere: React.FC<MercurySphereProps> = ({
   size = 'sm',
   isActive = false,
-  label = 'MercurySi Sphere',
+  voiceState = 'standby',
+  label = 'LiquidOS ONE Mercury Emblem',
   className = '',
 }) => {
   const sizeClass =
     size === 'xs'
       ? 'w-6 h-6'
       : size === 'sm'
-      ? 'w-7 h-7'
-      : size === 'md'
-      ? 'w-9 h-9'
-      : 'w-12 h-12';
+        ? 'w-7 h-7'
+        : size === 'md'
+          ? 'w-9 h-9'
+          : 'w-12 h-12';
+
+  const voiceActive = isActive || voiceState !== 'standby';
+
+  const haloClass =
+    voiceState === 'listening'
+      ? 'border-cyan-300/65 shadow-[0_0_20px_rgba(34,211,238,0.45)] animate-pulse'
+      : voiceState === 'speaking'
+        ? 'border-emerald-300/65 shadow-[0_0_20px_rgba(52,211,153,0.45)] animate-pulse'
+        : 'border-slate-200/25 shadow-[inset_0_1.5px_0_rgba(255,255,255,0.38),0_8px_24px_-8px_rgba(148,163,184,0.28)]';
 
   return (
     <span
       role="img"
       aria-label={label}
+      data-voice-state={voiceState}
+      data-voice-ready="true"
       className={`relative inline-flex items-center justify-center rounded-full shrink-0 select-none ${sizeClass} ${className}`}
     >
-      {/* Softly rounded upper liquid-glass crest arc */}
-      {size === 'focal' && (
+      {(size === 'focal' || voiceActive) && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-1.5 rounded-full border border-slate-200/20"
-          style={{
-            background:
-              'radial-gradient(120% 70% at 50% 0%, rgba(248,250,252,0.22) 0%, rgba(148,163,184,0.04) 55%, transparent 72%)',
-            boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.42), 0 8px 24px -8px rgba(148,163,184,0.25)',
-          }}
+          className={`pointer-events-none absolute -inset-1.5 rounded-full border transition-all duration-300 ${haloClass}`}
         />
       )}
 
-      {/* Core liquid-mercury body */}
       <span
         aria-hidden="true"
-        className="relative w-full h-full rounded-full overflow-hidden border border-slate-200/35"
-        style={{
-          background:
-            'radial-gradient(125% 125% at 32% 24%, #f8fafc 0%, #cbd5e1 18%, #64748b 46%, #1e293b 74%, #090d18 100%)',
-          boxShadow:
-            'inset 0 2px 4px rgba(255, 255, 255, 0.55), inset 0 -3px 6px rgba(2, 6, 23, 0.85), 0 4px 14px -4px rgba(148, 163, 184, 0.35)',
-        }}
+        className="relative w-full h-full rounded-full overflow-hidden border border-slate-200/40 bg-[#05070B] shadow-[inset_0_1.5px_3px_rgba(255,255,255,0.45),0_4px_14px_-4px_rgba(148,163,184,0.38)]"
       >
-        {/* Subtle shifting specular silver caustic highlight */}
+        <img
+          src={liquidOsOneLogo}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="w-full h-full object-cover scale-[1.16] contrast-110 brightness-105 pointer-events-none"
+        />
+
         <span
-          className={`absolute inset-0 rounded-full ${
-            isActive ? 'mercury-caustic-drift-active' : 'mercury-caustic-drift'
+          className={`pointer-events-none absolute inset-0 rounded-full mix-blend-screen opacity-45 ${
+            voiceActive ? 'mercury-caustic-drift-active' : 'mercury-caustic-drift'
           }`}
           style={{
             background:
-              'radial-gradient(62% 48% at 34% 26%, rgba(255,255,255,0.72) 0%, rgba(226,232,240,0.2) 55%, transparent 80%)',
-          }}
-        />
-
-        {/* Lower glass refraction rim */}
-        <span
-          className="absolute inset-x-1.5 bottom-0.5 h-1.5 rounded-full opacity-55"
-          style={{
-            background:
-              'linear-gradient(90deg, transparent 0%, rgba(226,232,240,0.45) 50%, transparent 100%)',
+              'radial-gradient(60% 45% at 32% 24%, rgba(255,255,255,0.65) 0%, rgba(186,230,253,0.18) 52%, transparent 80%)',
           }}
         />
       </span>

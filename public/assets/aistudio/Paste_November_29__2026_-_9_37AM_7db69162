@@ -1,0 +1,724 @@
+Here is a clean, customizable implementation for the **Quick Command Library** and the **"Inspire AI Search"** pop-up tab with **context-driven semantic keyword chained routings**, tailored to your ChatStream / **CodexFlow** / **LiquidOS ONE** setup (using your active persona, workspace files, and @file / prompt insertion flow).
+### 1. Semantic Keyword Chained Routing Engine (src/utils/inspireSearchRouter.ts)
+This module scores incoming context (current prompt, active persona, workspace file paths, and optional external prompt/selection) against semantic keyword chains and resolves ordered multi-step routing chains—plus lets users customize commands and keyword chains in localStorage.
+```ts
+export interface QuickCommandItem {
+  id: string;
+  label: string;
+  category: 'Edge & API' | 'Security & Crypto' | 'Data & Search' | 'Workflows' | 'Custom';
+  prompt: string;
+  personaId?: string;
+  keywords: string[];
+  chainedRouteIds: string[];
+  isCustom?: boolean;
+}
+
+export interface InspireLibraryLink {
+  id: string;
+  title: string;
+  domainTag: string;
+  summary: string;
+  url: string;
+  keywords: string[];
+  chainedPrompt: string;
+  targetPersonaName?: string;
+}
+
+export interface RoutedInspirationResult {
+  matchedKeywords: string[];
+  chainedCommands: QuickCommandItem[];
+  recommendedLibraries: InspireLibraryLink[];
+  composedChainPrompt: string;
+  suggestedPersonaName?: string;
+}
+
+const CUSTOM_COMMANDS_STORAGE_KEY = 'liquidos_quick_commands_v1';
+
+export const DEFAULT_QUICK_COMMANDS: QuickCommandItem[] = [
+  {
+    id: 'hono-d1-api',
+    label: '+ Hono D1 API',
+    category: 'Edge & API',
+    prompt: 'Add a Hono API endpoint /api/users with D1 database query and KV caching.',
+    personaId: 'fullstack',
+    keywords: ['hono', 'd1', 'kv', 'api', 'endpoint', 'route', 'cloudflare', 'worker'],
+    chainedRouteIds: ['r2-upload', 'edge-deploy'],
+  },
+  {
+    id: 'r2-upload',
+    label: '+ R2 Upload',
+    category: 'Edge & API',
+    prompt: 'Configure Cloudflare R2 object storage upload endpoint in /home/user/webapp/src/index.ts with signed metadata.',
+    personaId: 'fullstack',
+    keywords: ['r2', 'bucket', 'upload', 'storage', 'object', 'stream', 'asset'],
+    chainedRouteIds: ['edge-deploy'],
+  },
+  {
+    id: 'edge-deploy',
+    label: '+ LiquidOS Edge',
+    category: 'Edge & API',
+    prompt: 'Deploy application to edge hosting with automatic TLS, epoch/fencing checks, and D1 provisioning.',
+    personaId: 'architect',
+    keywords: ['deploy', 'edge', 'ssl', 'tls', 'epoch', 'release', 'production'],
+    chainedRouteIds: [],
+  },
+  {
+    id: 'rule-s4-ast',
+    label: '+ Rule S4 SQL Guard',
+    category: 'Security & Crypto',
+    prompt: 'Enforce Rule S4 read-only SQL AST validation and VDBE authorizer opcode checks before query execution.',
+    personaId: 'bug_hunter',
+    keywords: ['sql', 'ast', 'vdbe', 'sqlite', 'query', 'read-only', 'injection', 's4'],
+    chainedRouteIds: ['jcs-ed25519-attest'],
+  },
+  {
+    id: 'jcs-ed25519-attest',
+    label: '+ JCS & Ed25519 Audit',
+    category: 'Security & Crypto',
+    prompt: 'Canonicalize payload with RFC 8785 JCS, compute SHA-256 digest frame, verify Ed25519 signature, and append to audit log.',
+    personaId: 'architect',
+    keywords: ['jcs', 'rfc 8785', 'ed25519', 'sha-256', 'audit', 'signature', 'attest', 'crypto'],
+    chainedRouteIds: [],
+  },
+  {
+    id: 'fts5-vector-search',
+    label: '+ FTS5 & Vector Recall',
+    category: 'Data & Search',
+    prompt: 'Wire FTS5 BM25 lexical ranking with cosine vector similarity search and bounded top-k context assembly.',
+    personaId: 'data_analyst',
+    keywords: ['search', 'fts5', 'bm25', 'vector', 'semantic', 'index', 'recall', 'embedding'],
+    chainedRouteIds: [],
+  },
+];
+
+export const INSPIRE_LIBRARY_LINKS: InspireLibraryLink[] = [
+  {
+    id: 'lib-mdn-web-speech',
+    title: 'MDN Web Speech API Reference',
+    domainTag: 'Voice & Peripherals',
+    summary: 'Browser speech recognition, interim/final result indices, continuous sessions, and permission error handling.',
+    url: 'https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API',
+    keywords: ['voice', 'speech', 'mic', 'audio', 'dictation', 'interim', 'transcript', 'hotkey'],
+    chainedPrompt: 'Harden Web Speech API dictation with cursor-safe insertion, interim previews, and bounded restart guards.',
+    targetPersonaName: 'React UI Designer',
+  },
+  {
+    id: 'lib-hono-docs',
+    title: 'Hono Ultrafast Web Framework',
+    domainTag: 'Edge Runtime',
+    summary: 'Middleware chaining, typed RPC/routes, and Cloudflare Workers / D1 / KV / R2 bindings.',
+    url: 'https://hono.dev/',
+    keywords: ['hono', 'router', 'middleware', 'api', 'edge', 'd1', 'kv', 'r2'],
+    chainedPrompt: 'Design modular Hono route handlers with input validation, error boundaries, and storage bindings.',
+    targetPersonaName: 'Full-Stack App Builder',
+  },
+  {
+    id: 'lib-sqlite-fts5',
+    title: 'SQLite FTS5 Full-Text Extension',
+    domainTag: 'Embedded Data & Search',
+    summary: 'Virtual tables, tokenizers, BM25 auxiliary functions, and phrase/prefix query syntax.',
+    url: 'https://www.sqlite.org/fts5.html',
+    keywords: ['sqlite', 'fts5', 'bm25', 'sql', 'search', 'index', 'database', 'wal'],
+    chainedPrompt: 'Add SQLite FTS5 virtual table indexing and ranked snippet retrieval with safe parameterized queries.',
+    targetPersonaName: 'Python Data Analyst',
+  },
+  {
+    id: 'lib-vitest-docs',
+    title: 'Vitest Testing Framework',
+    domainTag: 'Verification & Quality',
+    summary: 'Fast unit/integration test runners, fake timers, DOM/API mocks, and coverage reporting.',
+    url: 'https://vitest.dev/',
+    keywords: ['test', 'vitest', 'unit', 'mock', 'assert', 'verify', 'regression', 'audit'],
+    chainedPrompt: 'Write deterministic Vitest unit and integration tests covering happy paths, error states, and cleanup.',
+    targetPersonaName: 'Bug Hunter & Refactorer',
+  },
+  {
+    id: 'lib-rfc-8785',
+    title: 'RFC 8785 JSON Canonicalization Scheme (JCS)',
+    domainTag: 'Crypto & Attestation',
+    summary: 'Deterministic JSON serialization for cryptographic signing, digests, and cross-language parity.',
+    url: 'https://www.rfc-editor.org/rfc/rfc8785.html',
+    keywords: ['jcs', 'rfc 8785', 'canonical', 'json', 'sign', 'ed25519', 'hash', 'digest'],
+    chainedPrompt: 'Verify RFC 8785 canonical JSON ordering, safe integer bounds, and SHA-256 / Ed25519 digest checks.',
+    targetPersonaName: 'LiquidOS System Architect',
+  },
+];
+
+export function loadQuickCommands(): QuickCommandItem[] {
+  if (typeof window === 'undefined') return DEFAULT_QUICK_COMMANDS;
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_COMMANDS_STORAGE_KEY);
+    if (!raw) return DEFAULT_QUICK_COMMANDS;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_QUICK_COMMANDS;
+    return parsed;
+  } catch {
+    return DEFAULT_QUICK_COMMANDS;
+  }
+}
+
+export function saveQuickCommands(commands: QuickCommandItem[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CUSTOM_COMMANDS_STORAGE_KEY, JSON.stringify(commands));
+  } catch {
+    // Ignore storage quota/privacy errors
+  }
+}
+
+function tokenizeContext(contextText: string): string[] {
+  return contextText
+    .toLowerCase()
+    .replace(/[^a-z0-9_./-]+/g, ' ')
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2);
+}
+
+/**
+ * Resolves context-driven semantic keyword matches and expands ordered chained routings.
+ */
+export function resolveSemanticKeywordRouting(params: {
+  contextText: string;
+  commands: QuickCommandItem[];
+  libraries?: InspireLibraryLink[];
+  seedCommandId?: string;
+}): RoutedInspirationResult {
+  const {
+    contextText,
+    commands,
+    libraries = INSPIRE_LIBRARY_LINKS,
+    seedCommandId,
+  } = params;
+
+  const tokens = tokenizeContext(contextText);
+  const tokenSet = new Set(tokens);
+  const matchedKeywords = new Set<string>();
+
+  const scoreByKeywordList = (kwList: string[]) => {
+    let score = 0;
+    for (const kw of kwList) {
+      const lowerKw = kw.toLowerCase();
+      if (tokenSet.has(lowerKw) || tokens.some((t) => t.includes(lowerKw) || lowerKw.includes(t))) {
+        score += lowerKw.includes(' ') ? 2 : 1;
+        matchedKeywords.add(kw);
+      }
+    }
+    return score;
+  };
+
+  const scoredCommands = commands
+    .map((cmd) => ({
+      cmd,
+      score: scoreByKeywordList(cmd.keywords) + (cmd.id === seedCommandId ? 10 : 0),
+    }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  const primaryCommands =
+    scoredCommands.length > 0
+      ? scoredCommands.slice(0, 2).map((s) => s.cmd)
+      : commands.slice(0, 1);
+
+  // Expand chainedRouteIds in breadth-first order without cycles
+  const byId = new Map(commands.map((c) => [c.id, c]));
+  const orderedChain: QuickCommandItem[] = [];
+  const visited = new Set<string>();
+  const queue: string[] = primaryCommands.map((c) => c.id);
+
+  while (queue.length > 0 && orderedChain.length < 4) {
+    const currentId = queue.shift()!;
+    if (visited.has(currentId)) continue;
+    visited.add(currentId);
+
+    const item = byId.get(currentId);
+    if (!item) continue;
+    orderedChain.push(item);
+
+    for (const nextId of item.chainedRouteIds) {
+      if (!visited.has(nextId)) {
+        queue.push(nextId);
+      }
+    }
+  }
+
+  const scoredLibraries = libraries
+    .map((lib) => ({
+      lib,
+      score: scoreByKeywordList(lib.keywords),
+    }))
+    .sort((a, b) => b.score - a.score);
+
+  const recommendedLibraries =
+    scoredLibraries.some((s) => s.score > 0)
+      ? scoredLibraries.filter((s) => s.score > 0).map((s) => s.lib)
+      : libraries.slice(0, 3);
+
+  const composedChainPrompt = orderedChain
+    .map((step, idx) => `${idx + 1}. ${step.prompt}`)
+    .join('\n');
+
+  const suggestedPersonaName = recommendedLibraries[0]?.targetPersonaName;
+
+  return {
+    matchedKeywords: Array.from(matchedKeywords),
+    chainedCommands: orderedChain,
+    recommendedLibraries,
+    composedChainPrompt,
+    suggestedPersonaName,
+  };
+}
+
+```
+### 2. Customizable Quick Command Library & "Inspire AI Search" Pop-Up Tab (src/components/InspireCommandDrawer.tsx)
+This modal/pop-up tab lets the user:
+ 1. **Customize Quick Commands:** Add new commands, edit prompts/keywords, link chainedRouteIds for multi-step routing, delete custom items, or reset defaults.
+ 2. **Open "Inspire AI Search":** Automatically indexes the current ChatStream draft, @file paths, and active persona into semantic keyword matches, shows the **chained routing sequence** (Step 1 -> Step 2 -> ...), provides curated library links (MDN Web Speech API, Hono, SQLite FTS5, Vitest, RFC 8785 JCS), and lets the user insert either a single command or the full chained prompt directly into ChatStream.
+```tsx
+import React, { useMemo, useState } from 'react';
+import {
+  Sparkles,
+  Plus,
+  Trash2,
+  RotateCcw,
+  ExternalLink,
+  GitBranch,
+  X,
+  Check,
+  Search,
+} from 'lucide-react';
+import {
+  DEFAULT_QUICK_COMMANDS,
+  INSPIRE_LIBRARY_LINKS,
+  resolveSemanticKeywordRouting,
+  type QuickCommandItem,
+  type InspireLibraryLink,
+} from '../utils/inspireSearchRouter';
+
+export interface InspireCommandDrawerProps {
+  isOpen: boolean;
+  onClose: () => void;
+  currentPrompt: string;
+  activePersonaName: string;
+  filePaths: string[];
+  commands: QuickCommandItem[];
+  onSaveCommands: (nextCommands: QuickCommandItem[]) => void;
+  onInsertPrompt: (text: string, mode?: 'append' | 'replace') => void;
+  onSelectPersona?: (personaName: string) => void;
+}
+
+export const InspireCommandDrawer: React.FC<InspireCommandDrawerProps> = ({
+  isOpen,
+  onClose,
+  currentPrompt,
+  activePersonaName,
+  filePaths,
+  commands,
+  onSaveCommands,
+  onInsertPrompt,
+  onSelectPersona,
+}) => {
+  const [activeTab, setActiveTab] = useState<'inspire' | 'customize'>('inspire');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedChainId, setSelectedChainId] = useState<string | undefined>(undefined);
+
+  // New custom quick command form state
+  const [newLabel, setNewLabel] = useState('');
+  const [newPrompt, setNewPrompt] = useState('');
+  const [newKeywords, setNewKeywords] = useState('');
+  const [newChainedId, setNewChainedId] = useState('');
+
+  const combinedContext = useMemo(() => {
+    const sampleFiles = filePaths.slice(0, 12).join(' ');
+    return [currentPrompt, activePersonaName, searchQuery, sampleFiles].filter(Boolean).join(' ');
+  }, [currentPrompt, activePersonaName, searchQuery, filePaths]);
+
+  const routing = useMemo(
+    () =>
+      resolveSemanticKeywordRouting({
+        contextText: combinedContext,
+        commands,
+        libraries: INSPIRE_LIBRARY_LINKS,
+        seedCommandId: selectedChainId,
+      }),
+    [combinedContext, commands, selectedChainId]
+  );
+
+  if (!isOpen) return null;
+
+  const handleCreateCustomCommand = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanLabel = newLabel.trim();
+    const cleanPrompt = newPrompt.trim();
+    if (!cleanLabel || !cleanPrompt) return;
+
+    const parsedKeywords = newKeywords
+      .split(',')
+      .map((k) => k.trim().toLowerCase())
+      .filter(Boolean);
+
+    const created: QuickCommandItem = {
+      id: `custom-${Date.now()}`,
+      label: cleanLabel.startsWith('+') ? cleanLabel : `+ ${cleanLabel}`,
+      category: 'Custom',
+      prompt: cleanPrompt,
+      keywords: parsedKeywords.length > 0 ? parsedKeywords : cleanLabel.toLowerCase().split(/\s+/),
+      chainedRouteIds: newChainedId ? [newChainedId] : [],
+      isCustom: true,
+    };
+
+    onSaveCommands([created, ...commands]);
+    setNewLabel('');
+    setNewPrompt('');
+    setNewKeywords('');
+    setNewChainedId('');
+    setSelectedChainId(created.id);
+    setActiveTab('inspire');
+  };
+
+  const handleDeleteCommand = (id: string) => {
+    onSaveCommands(commands.filter((c) => c.id !== id));
+    if (selectedChainId === id) setSelectedChainId(undefined);
+  };
+
+  const handleResetDefaults = () => {
+    onSaveCommands(DEFAULT_QUICK_COMMANDS);
+    setSelectedChainId(undefined);
+  };
+
+  const handleApplyLibraryInspiration = (lib: InspireLibraryLink) => {
+    if (lib.targetPersonaName && onSelectPersona) {
+      onSelectPersona(lib.targetPersonaName);
+    }
+    onInsertPrompt(`${lib.chainedPrompt} (Reference: ${lib.title})`, 'append');
+    onClose();
+  };
+
+  const handleApplyChainedRoute = () => {
+    if (!routing.composedChainPrompt) return;
+    if (routing.suggestedPersonaName && onSelectPersona) {
+      onSelectPersona(routing.suggestedPersonaName);
+    }
+    onInsertPrompt(routing.composedChainPrompt, 'replace');
+    onClose();
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Inspire AI Search and Quick Command Library"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/75 backdrop-blur-sm p-3 sm:p-5"
+    >
+      <div className="w-full max-w-2xl rounded-2xl border border-white/15 bg-[#090d16] text-slate-100 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-white/[0.03]">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-cyan-400" />
+            <h3 className="text-sm font-semibold tracking-tight text-white">
+              Inspire AI Search &amp; Quick Command Library
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Inspire AI Search modal"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Pop-up Tabs */}
+        <div className="flex items-center gap-2 px-4 pt-3 border-b border-white/10">
+          <button
+            type="button"
+            onClick={() => setActiveTab('inspire')}
+            className={`px-3 py-1.5 rounded-t-xl text-xs font-medium border-b-2 transition cursor-pointer ${
+              activeTab === 'inspire'
+                ? 'border-cyan-400 text-cyan-200 bg-cyan-500/10'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Inspire AI Search (Semantic Chain)
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('customize')}
+            className={`px-3 py-1.5 rounded-t-xl text-xs font-medium border-b-2 transition cursor-pointer ${
+              activeTab === 'customize'
+                ? 'border-cyan-400 text-cyan-200 bg-cyan-500/10'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Customize Quick Commands ({commands.length})
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="p-4 overflow-y-auto space-y-4 flex-1">
+          {activeTab === 'inspire' ? (
+            <>
+              {/* Semantic Keyword Filter */}
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Filter by semantic keywords (e.g. hono, d1, speech, sql, vitest, jcs)..."
+                  className="w-full rounded-xl border border-white/15 bg-white/5 pl-8 pr-3 py-2 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-cyan-400/60"
+                />
+              </div>
+
+              {/* Matched Keywords & Context Signal */}
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="text-slate-400 font-mono">Context keywords:</span>
+                {routing.matchedKeywords.length > 0 ? (
+                  routing.matchedKeywords.map((kw) => (
+                    <span
+                      key={kw}
+                      className="px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 font-mono"
+                    >
+                      {kw}
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-slate-400 italic">
+                    Default chain active (type in composer or filter above to shift semantic matches)
+                  </span>
+                )}
+              </div>
+
+              {/* Context-Driven Chained Routing Sequence */}
+              <div className="rounded-xl border border-cyan-400/25 bg-cyan-950/20 p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-cyan-200">
+                    <GitBranch className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>Context-Driven Semantic Chained Routing</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleApplyChainedRoute}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-500/85 hover:bg-cyan-400 text-slate-950 font-semibold text-xs cursor-pointer"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Use Chained Prompt</span>
+                  </button>
+                </div>
+
+                <ol className="space-y-1.5 text-xs text-slate-200 list-decimal list-inside">
+                  {routing.chainedCommands.map((step) => (
+                    <li key={step.id} className="leading-relaxed">
+                      <span className="font-mono text-cyan-300 font-medium">{step.label}:</span>{' '}
+                      <span>{step.prompt}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              {/* Curated Reference Libraries */}
+              <div className="space-y-2">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Inspire AI Search — Linked Documentation &amp; Libraries
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {routing.recommendedLibraries.map((lib) => (
+                    <div
+                      key={lib.id}
+                      className="rounded-xl border border-white/10 bg-white/[0.03] p-3 flex flex-col justify-between gap-2.5"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-mono uppercase text-cyan-300">
+                            {lib.domainTag}
+                          </span>
+                          <a
+                            href={lib.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-cyan-200"
+                          >
+                            <span>Docs</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </div>
+                        <div className="text-xs font-semibold text-white">{lib.title}</div>
+                        <p className="text-[11px] text-slate-300/90 leading-relaxed">
+                          {lib.summary}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleApplyLibraryInspiration(lib)}
+                        className="w-full py-1.5 px-2.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-medium text-cyan-200 text-center cursor-pointer"
+                      >
+                        + Route Library Prompt
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Add Custom Quick Command */}
+              <form
+                onSubmit={handleCreateCustomCommand}
+                className="rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-2.5"
+              >
+                <div className="text-xs font-semibold text-white flex items-center gap-1.5">
+                  <Plus className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Add Custom Quick Command &amp; Semantic Chain</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={newLabel}
+                    onChange={(e) => setNewLabel(e.target.value)}
+                    placeholder="Button label (e.g. + Auth Guard)"
+                    className="rounded-lg border border-white/15 bg-slate-950/80 px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500"
+                  />
+                  <input
+                    type="text"
+                    value={newKeywords}
+                    onChange={(e) => setNewKeywords(e.target.value)}
+                    placeholder="Semantic keywords (comma-separated)"
+                    className="rounded-lg border border-white/15 bg-slate-950/80 px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500"
+                  />
+                </div>
+
+                <textarea
+                  rows={2}
+                  value={newPrompt}
+                  onChange={(e) => setNewPrompt(e.target.value)}
+                  placeholder="Prompt to insert into ChatStream..."
+                  className="w-full rounded-lg border border-white/15 bg-slate-950/80 px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500"
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 text-xs text-slate-300">
+                    <span>Chain next step:</span>
+                    <select
+                      value={newChainedId}
+                      onChange={(e) => setNewChainedId(e.target.value)}
+                      className="rounded-lg border border-white/15 bg-slate-950 px-2 py-1 text-xs text-slate-100"
+                    >
+                      <option value="">None</option>
+                      {commands.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <button
+                    type="submit"
+                    disabled={!newLabel.trim() || !newPrompt.trim()}
+                    className="px-3 py-1.5 rounded-lg bg-cyan-500/85 hover:bg-cyan-400 disabled:opacity-40 text-slate-950 font-semibold text-xs cursor-pointer"
+                  >
+                    Save Command
+                  </button>
+                </div>
+              </form>
+
+              {/* Existing Commands List */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    Configured Quick Commands
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleResetDefaults}
+                    className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset Defaults</span>
+                  </button>
+                </div>
+
+                <div className="space-y-1.5">
+                  {commands.map((cmd) => (
+                    <div
+                      key={cmd.id}
+                      className="rounded-xl border border-white/10 bg-white/[0.02] p-2.5 flex items-start justify-between gap-3"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-semibold text-cyan-200">{cmd.label}</span>
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-slate-300">
+                            {cmd.category}
+                          </span>
+                          {cmd.chainedRouteIds.length > 0 && (
+                            <span className="text-[10px] font-mono text-emerald-300">
+                              → chains {cmd.chainedRouteIds.length}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-300 line-clamp-2">{cmd.prompt}</p>
+                        <div className="text-[10px] font-mono text-slate-400">
+                          keywords: {cmd.keywords.join(', ')}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedChainId(cmd.id);
+                            setActiveTab('inspire');
+                          }}
+                          className="px-2 py-1 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-[11px] text-cyan-200 cursor-pointer"
+                        >
+                          Chain
+                        </button>
+                        {cmd.isCustom && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCommand(cmd.id)}
+                            aria-label={`Delete ${cmd.label}`}
+                            className="p-1 rounded-lg text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+```
+### 3. Wiring Into ChatStream.tsx
+In ChatStream.tsx, load/persist quickCommands via loadQuickCommands() / saveQuickCommands(), render the customizable quick command chips in the composer toolbar, and add an **"Inspire AI Search"** trigger button that opens <InspireCommandDrawer/> with the current inputPrompt, selectedPersona, and files.map((f) => f.path):
+```tsx
+const [quickCommands, setQuickCommands] = useState<QuickCommandItem[]>(() => loadQuickCommands());
+const [inspireOpen, setInspireOpen] = useState(false);
+
+const handleSaveQuickCommands = useCallback((next: QuickCommandItem[]) => {
+  setQuickCommands(next);
+  saveQuickCommands(next);
+}, []);
+
+const handleInsertFromInspire = useCallback((text: string, mode: 'append' | 'replace' = 'append') => {
+  setInputPrompt((prev) => {
+    if (mode === 'replace' || !prev.trim()) return text;
+    return `${prev.trim()}\n${text}`;
+  });
+  textareaRef.current?.focus();
+}, []);
+
+```
+Then in the composer toolbar row, render quickCommands.slice(0, 3) dynamically (replacing hardcoded template buttons) plus a button labeled **Inspire AI Search** (<Sparkles className="w-3.5 h-3.5 text-cyan-300"/>) that opens <InspireCommandDrawer/>.
+Would you like to extend this next so **Inspire AI Search** can also automatically trigger a multi-step onSendMessage sequence or save/export custom command packs as JSON?

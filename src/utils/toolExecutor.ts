@@ -202,7 +202,7 @@ export function detectPreviewRuntime(
   return { kind: 'html', entryPath: files[0]?.path || 'index.html' };
 }
 
-const CONSOLE_BRIDGE_SCRIPT = `
+export const CONSOLE_BRIDGE_SCRIPT = `
 <script>
 (function() {
   const originalLog = console.log;
@@ -216,6 +216,14 @@ const CONSOLE_BRIDGE_SCRIPT = `
     if (typeof a === 'string') return a;
     if (a instanceof Error) return a.stack || a.message;
     if (typeof a === 'undefined') return 'undefined';
+    if (typeof Element !== 'undefined' && a instanceof Element) {
+      var tag = a.tagName ? a.tagName.toLowerCase() : 'element';
+      var idPart = a.id ? '#' + a.id : '';
+      var clsPart = typeof a.className === 'string' && a.className.trim()
+        ? '.' + a.className.trim().split(/\\s+/).slice(0, 3).join('.')
+        : '';
+      return '<' + tag + idPart + clsPart + '>';
+    }
     try {
       const seen = new WeakSet();
       return typeof a === 'object' && a !== null
@@ -242,8 +250,8 @@ const CONSOLE_BRIDGE_SCRIPT = `
   }
 
   console.log = function() { sendLog('log', arguments); originalLog.apply(console, arguments); };
-  console.info = function() { sendLog('log', arguments); originalInfo.apply(console, arguments); };
-  console.debug = function() { sendLog('log', arguments); originalDebug.apply(console, arguments); };
+  console.info = function() { sendLog('info', arguments); originalInfo.apply(console, arguments); };
+  console.debug = function() { sendLog('debug', arguments); originalDebug.apply(console, arguments); };
   console.warn = function() { sendLog('warn', arguments); originalWarn.apply(console, arguments); };
   console.error = function() { sendLog('error', arguments); originalError.apply(console, arguments); };
   console.clear = function() {
@@ -261,6 +269,21 @@ const CONSOLE_BRIDGE_SCRIPT = `
     var reason = event && event.reason;
     sendLog('error', ['Unhandled rejection: ' + formatVal(reason)]);
   });
+
+  function notifyReady() {
+    try {
+      window.parent.postMessage({
+        type: 'SANDBOX_RUNTIME_READY',
+        title: document.title || '',
+        timestamp: Date.now()
+      }, '*');
+    } catch(e) {}
+  }
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    setTimeout(notifyReady, 0);
+  } else {
+    window.addEventListener('DOMContentLoaded', notifyReady, { once: true });
+  }
 
   // Real DOM Inspect Mode bridge inside isolated iframe
   var inspectEnabled = false;

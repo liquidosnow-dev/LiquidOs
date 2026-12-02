@@ -1,6 +1,22 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { ProjectFile } from '../types';
-import { bundlePreviewHtml, detectPreviewRuntime } from '../utils/toolExecutor';
+import {
+  ActiveSnippetArtifact,
+  ArtifactConsoleEntry,
+  ArtifactInspectElement,
+  ConsoleLogLevel,
+  appendConsoleLog,
+  buildIsolatedArtifactHtml,
+  countConsoleLogs,
+} from '../utils/artifactPreview';
+import {
+  IsolatedArtifactFrame,
+  IsolatedArtifactFrameHandle,
+  ArtifactViewportMode,
+  VisualAccentPreset,
+  VisualPaddingPreset,
+} from './IsolatedArtifactFrame';
+import { ArtifactConsoleDrawer } from './ArtifactConsoleDrawer';
 import {
   Monitor,
   Tablet,
@@ -25,9 +41,8 @@ import {
   BookOpen,
   FlaskConical,
   Database,
-  Send,
-  Maximize2,
-  Minimize2,
+  Play,
+  FolderPlus,
 } from 'lucide-react';
 import { runCapturePipeline } from '../workers/captureWorker';
 import { hydrateVectorVault, getVectorVaultStats } from '../services/vectorStore';
@@ -53,18 +68,14 @@ export type WorkspaceTabType =
   | 'settings'
   | 'tutorial';
 
-interface ConsoleLog {
-  id: string;
-  level: 'log' | 'warn' | 'error';
-  message: string;
-  timestamp: number;
-}
-
 interface PreviewCanvasProps {
   files: ProjectFile[];
   activeFilePath?: string;
   activeTab: WorkspaceTabType;
   onChangeTab: (tab: WorkspaceTabType) => void;
+  activeSnippet?: ActiveSnippetArtifact | null;
+  onClearActiveSnippet?: () => void;
+  onApplySnippetToWorkspace?: (snippet: ActiveSnippetArtifact) => void;
   renderFileExplorer?: React.ReactNode;
   renderContract?: React.ReactNode;
   renderCodeEditor?: React.ReactNode;
@@ -94,6 +105,9 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
   activeFilePath,
   activeTab,
   onChangeTab,
+  activeSnippet = null,
+  onClearActiveSnippet,
+  onApplySnippetToWorkspace,
   renderFileExplorer,
   renderContract,
   renderCodeEditor,
@@ -112,15 +126,11 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
   watchTestStatus = null,
   onDeviceMode = 'disconnected',
 }) => {
-  const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [viewport, setViewport] = useState<ArtifactViewportMode>('desktop');
   const [currentRoute, setCurrentRoute] = useState('/');
-  const [logs, setLogs] = useState<ConsoleLog[]>([]);
-  const [logFilter, setLogFilter] = useState<'all' | 'log' | 'warn' | 'error'>('all');
-  const [logSearch, setLogSearch] = useState('');
-  const [consoleCommand, setConsoleCommand] = useState('');
+  const [logs, setLogs] = useState<ArtifactConsoleEntry[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
   const [isConsoleDrawerOpen, setIsConsoleDrawerOpen] = useState(true);
-  const [isConsoleExpanded, setIsConsoleExpanded] = useState(false);
 
   // Resizable split-screen state (% width for Code pane on desktop)
   const [splitRatio, setSplitRatio] = useState(50);
@@ -133,19 +143,13 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
   // Inspect mode & Visual Edit mode
   const [isInspectMode, setIsInspectMode] = useState(false);
   const [isVisualEditMode, setIsVisualEditMode] = useState(false);
-  const [selectedElement, setSelectedElement] = useState<{
-    tag: string;
-    classes: string;
-    text: string;
-    dimensions: string;
-  } | null>(null);
+  const [selectedElement, setSelectedElement] = useState<ArtifactInspectElement | null>(null);
 
   // Visual Edit state controls
-  const [visualAccent, setVisualAccent] = useState<'cyan' | 'amber' | 'emerald' | 'purple'>('cyan');
-  const [visualPadding, setVisualPadding] = useState<'compact' | 'normal' | 'spacious'>('normal');
+  const [visualAccent, setVisualAccent] = useState<VisualAccentPreset>('cyan');
+  const [visualPadding, setVisualPadding] = useState<VisualPaddingPreset>('normal');
 
-  const iframeRef = useRef<HTMLIFrameElement>(null);
-  const consoleScrollRef = useRef<HTMLDivElement>(null);
+  const artifactFrameRef = useRef<IsolatedArtifactFrameHandle>(null);
   const { frameRef: canvasFrameRef, glowHandlers: canvasGlowHandlers } = useMercuryFrameGlow<HTMLDivElement>();
   const [vectorChunkCount, setVectorChunkCount] = useState<number>(0);
   const [isVectorizing, setIsVectorizing] = useState<boolean>(false);
@@ -169,15 +173,31 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
+  const artifactBundle = useMemo(
+    () =>
+      buildIsolatedArtifactHtml(debouncedFiles, {
+        preferredFilePath: activeFilePath,
+        activeSnippet,
+      }),
+    [debouncedFiles, activeFilePath, activeSnippet]
+  );
   const runtimeInfo = useMemo(
-    () => detectPreviewRuntime(debouncedFiles, activeFilePath),
-    [debouncedFiles, activeFilePath]
+    () => ({
+      kind: artifactBundle.runtimeLabel,
+      entryPath: artifactBundle.entryPath,
+    }),
+    [artifactBundle]
   );
-  const bundledHtml = useMemo(
-    () => bundlePreviewHtml(debouncedFiles, activeFilePath),
-    [debouncedFiles, activeFilePath]
-  );
+  const bundledHtml = artifactBundle.html;
   const isLivePreviewVisible = activeTab === 'preview' || activeTab === 'split';
+
+  // Ensure console drawer is visible whenever a new 'Run in Canvas' snippet executes
+  useEffect(() => {
+    if (activeSnippet?.id) {
+      setIsConsoleDrawerOpen(true);
+      setReloadKey((prev) => prev + 1);
+    }
+  }, [activeSnippet?.id]);
 
   const captureCurrentPreviewSnapshot = async () => {
     setIsVectorizing(true);
@@ -207,64 +227,6 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
       clearTimeout(timer);
     };
   }, [bundledHtml, currentRoute, reloadKey]);
-
-  const syncIframeBridgeModes = useCallback(() => {
-    const win = iframeRef.current?.contentWindow;
-    if (!win) return;
-    win.postMessage({ type: 'SANDBOX_SET_INSPECT', enabled: isInspectMode }, '*');
-    if (isVisualEditMode) {
-      win.postMessage(
-        {
-          type: 'SANDBOX_SET_VISUAL_TWEAKS',
-          accent: visualAccent,
-          padding: visualPadding,
-        },
-        '*'
-      );
-    }
-  }, [isInspectMode, isVisualEditMode, visualAccent, visualPadding]);
-
-  useEffect(() => {
-    syncIframeBridgeModes();
-  }, [syncIframeBridgeModes]);
-
-  // Listen for console logs, clears, and inspect selections from the isolated iframe
-  useEffect(() => {
-    const handleMessage = (e: MessageEvent) => {
-      if (!e.data || typeof e.data !== 'object') return;
-      if (e.data.type === 'SANDBOX_CONSOLE') {
-        const level: ConsoleLog['level'] =
-          e.data.level === 'error' || e.data.level === 'warn' ? e.data.level : 'log';
-        setLogs((prev) => [
-          ...prev.slice(-199),
-          {
-            id: `${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
-            level,
-            message: String(e.data.message ?? ''),
-            timestamp: e.data.timestamp || Date.now(),
-          },
-        ]);
-      } else if (e.data.type === 'SANDBOX_CONSOLE_CLEAR') {
-        setLogs([]);
-      } else if (e.data.type === 'SANDBOX_INSPECT_SELECT' && e.data.element) {
-        setSelectedElement({
-          tag: String(e.data.element.tag || 'element'),
-          classes: String(e.data.element.classes || ''),
-          text: String(e.data.element.text || ''),
-          dimensions: String(e.data.element.dimensions || ''),
-        });
-      }
-    };
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
-  }, []);
-
-  // Auto-scroll console log viewer to newest entry when open
-  useEffect(() => {
-    if (isConsoleDrawerOpen && consoleScrollRef.current) {
-      consoleScrollRef.current.scrollTop = consoleScrollRef.current.scrollHeight;
-    }
-  }, [logs.length, isConsoleDrawerOpen]);
 
   // Split-screen horizontal drag resize handlers
   useEffect(() => {
@@ -296,93 +258,129 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
     setDebouncedFiles(files);
     setIsSyncPending(false);
     setReloadKey((prev) => prev + 1);
+    artifactFrameRef.current?.reloadFrame();
   };
 
   const handleDownloadStandaloneHtml = () => {
-    const bundled = bundlePreviewHtml(files, activeFilePath);
-    const blob = new Blob([bundled], { type: 'text/html;charset=utf-8' });
+    const bundle = buildIsolatedArtifactHtml(files, {
+      preferredFilePath: activeFilePath,
+      activeSnippet,
+    });
+    const blob = new Blob([bundle.html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${runtimeInfo.entryPath.replace(/[/\\]/g, '_') || 'sandbox'}.preview.html`;
+    a.download = `${bundle.entryPath.replace(/[/\\]/g, '_') || 'sandbox'}.preview.html`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
-  const handleRunConsoleEval = (e: React.FormEvent) => {
-    e.preventDefault();
-    const expr = consoleCommand.trim();
-    if (!expr) return;
-    setLogs((prev) => [
-      ...prev.slice(-199),
-      {
-        id: `${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
+  const handleConsoleMessage = useCallback(
+    (entry: {
+      level: ConsoleLogLevel;
+      message: string;
+      timestamp: number;
+      source: 'sandbox';
+    }) => {
+      setLogs((prev) => appendConsoleLog(prev, entry));
+    },
+    []
+  );
+
+  const handleConsoleClear = useCallback(() => {
+    setLogs([]);
+  }, []);
+
+  const handleInspectSelect = useCallback((element: ArtifactInspectElement) => {
+    setSelectedElement(element);
+  }, []);
+
+  const handleEvaluateExpression = useCallback((expr: string) => {
+    setLogs((prev) =>
+      appendConsoleLog(prev, {
         level: 'log',
         message: `> ${expr}`,
         timestamp: Date.now(),
-      },
-    ]);
-    iframeRef.current?.contentWindow?.postMessage(
-      {
-        type: 'SANDBOX_EVAL',
-        code: expr,
-      },
-      '*'
+        source: 'repl',
+      })
     );
-    setConsoleCommand('');
-  };
-
-  const getViewportWidthClass = () => {
-    switch (viewport) {
-      case 'desktop':
-        return 'w-full h-full';
-      case 'tablet':
-        return 'w-[768px] max-w-full h-full shadow-2xl border-x border-slate-700/60 my-auto rounded-lg';
-      case 'mobile':
-        return 'w-[375px] max-w-full h-full shadow-2xl border-x border-slate-700/60 my-auto rounded-2xl overflow-hidden';
+    const dispatched = artifactFrameRef.current?.evaluateExpression(expr);
+    if (!dispatched) {
+      setLogs((prev) =>
+        appendConsoleLog(prev, {
+          level: 'warn',
+          message: 'Isolated preview frame is not mounted yet. Switch to Preview or Split mode.',
+          timestamp: Date.now(),
+          source: 'host',
+        })
+      );
     }
+  }, []);
+
+  const logCounts = useMemo(() => countConsoleLogs(logs), [logs]);
+
+  const renderActiveSnippetBanner = () => {
+    if (!activeSnippet) return null;
+    return (
+      <div
+        data-testid="active-snippet-banner"
+        className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 mb-2 rounded-xl bg-cyan-950/50 border border-cyan-400/35 text-xs shrink-0"
+      >
+        <div className="flex items-center gap-2 min-w-0 font-mono">
+          <Play className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+          <span className="text-cyan-100 font-semibold truncate">
+            Isolated Snippet: {activeSnippet.filepath}
+          </span>
+          <span className="text-slate-400" aria-hidden="true">·</span>
+          <span className="text-cyan-300 uppercase text-[11px] shrink-0">
+            {activeSnippet.runtimeKind}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onApplySnippetToWorkspace && (
+            <button
+              type="button"
+              onClick={() => onApplySnippetToWorkspace(activeSnippet)}
+              className="mercury-press inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600/85 hover:bg-emerald-500 text-white text-[11px] font-medium cursor-pointer whitespace-nowrap"
+            >
+              <FolderPlus className="w-3 h-3" />
+              <span>Save to Workspace</span>
+            </button>
+          )}
+          {onClearActiveSnippet && (
+            <button
+              type="button"
+              onClick={onClearActiveSnippet}
+              className="mercury-press inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-white/15 text-slate-200 text-[11px] font-medium cursor-pointer whitespace-nowrap"
+            >
+              <X className="w-3 h-3" />
+              <span>Return to Workspace</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
   };
-
-  const logCounts = useMemo(() => {
-    let log = 0;
-    let warn = 0;
-    let error = 0;
-    for (const item of logs) {
-      if (item.level === 'error') error += 1;
-      else if (item.level === 'warn') warn += 1;
-      else log += 1;
-    }
-    return { all: logs.length, log, warn, error };
-  }, [logs]);
-
-  const filteredLogs = useMemo(() => {
-    const q = logSearch.trim().toLowerCase();
-    return logs.filter((l) => {
-      if (logFilter !== 'all' && l.level !== logFilter) return false;
-      if (q && !l.message.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [logs, logFilter, logSearch]);
 
   const renderSandboxFrame = (title: string) => (
-    <div className="relative flex-1 flex items-center justify-center p-2 min-h-0 w-full overflow-hidden">
-      <div
-        className={`mercury-crest-panel glass-surface-2 p-1.5 rounded-2xl transition-all duration-200 flex justify-center ${getViewportWidthClass()}`}
-      >
-        <iframe
-          key={reloadKey}
-          ref={iframeRef}
-          title={title}
-          data-testid="live-preview-iframe"
-          srcDoc={bundledHtml}
-          sandbox="allow-scripts allow-forms allow-modals"
-          onLoad={syncIframeBridgeModes}
-          className={`w-full h-full border-none rounded-xl bg-slate-950 shadow-xl ${
-            isDraggingSplit ? 'pointer-events-none' : ''
-          }`}
-        />
-      </div>
-    </div>
+    <IsolatedArtifactFrame
+      ref={artifactFrameRef}
+      title={title}
+      srcDoc={bundledHtml}
+      reloadKey={reloadKey}
+      viewport={viewport}
+      isInspectMode={isInspectMode}
+      isVisualEditMode={isVisualEditMode}
+      visualAccent={visualAccent}
+      visualPadding={visualPadding}
+      isSyncPending={isSyncPending}
+      disablePointerEvents={isDraggingSplit}
+      entryPath={runtimeInfo.entryPath}
+      runtimeLabel={runtimeInfo.kind}
+      onConsoleMessage={handleConsoleMessage}
+      onConsoleClear={handleConsoleClear}
+      onInspectSelect={handleInspectSelect}
+    />
   );
 
   return (
@@ -937,6 +935,7 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
       <div className="relative z-10 flex-1 min-h-0 overflow-hidden bg-transparent flex justify-center items-center">
         {activeTab === 'preview' && (
           <div className="relative flex flex-col p-2.5 h-full w-full min-h-0 bg-transparent">
+            {renderActiveSnippetBanner()}
             <div className="flex items-center justify-between px-3 py-1.5 mb-2 rounded-xl bg-black/35 border border-white/10 text-[11px] font-mono text-slate-400 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <Eye className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
@@ -1004,6 +1003,11 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
 
             {/* Right Pane: Isolated Live Preview Sandbox */}
             <div className="flex-1 h-1/2 lg:h-full min-h-0 min-w-0 flex flex-col bg-slate-950/60 overflow-hidden">
+              {activeSnippet && (
+                <div className="px-2.5 pt-2 shrink-0">
+                  {renderActiveSnippetBanner()}
+                </div>
+              )}
               <div className="flex items-center justify-between px-3 py-1.5 bg-black/35 border-b border-white/10 text-[11px] font-mono text-slate-400 shrink-0 gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <Eye className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
@@ -1021,7 +1025,7 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
                   >
                     {splitRatio}/{100 - splitRatio}
                   </button>
-                  <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 uppercase text-[10px] whitespace-nowrap">
+                  <span className="text-cyan-300 uppercase text-[10px] whitespace-nowrap font-mono">
                     {runtimeInfo.kind} sandbox
                   </span>
                 </div>
@@ -1067,149 +1071,14 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
       </div>
 
       {/* Bottom Interactive Console Log Viewer Drawer */}
-      {isConsoleDrawerOpen && (
-        <div
-          data-testid="sandbox-console-drawer"
-          className={`relative z-10 border-t border-white/15 glass-surface-1 flex flex-col font-mono text-xs shrink-0 shadow-2xl transition-all ${
-            isConsoleExpanded ? 'h-72' : 'h-44'
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-between px-3 py-1.5 bg-black/40 border-b border-white/10 text-slate-400 gap-2 shrink-0">
-            <div className="flex items-center gap-2">
-              <Terminal className="w-3.5 h-3.5 text-cyan-400" />
-              <span className="font-semibold text-slate-200">Sandbox Console</span>
-              <span className="text-[11px] text-slate-400 tabular-nums">
-                · {filteredLogs.length}/{logs.length} events
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <input
-                type="text"
-                value={logSearch}
-                onChange={(e) => setLogSearch(e.target.value)}
-                placeholder="Filter logs..."
-                aria-label="Filter console logs"
-                className="w-28 sm:w-36 px-2 py-0.5 rounded-md bg-slate-950/90 border border-white/10 text-[11px] text-slate-200 placeholder:text-slate-500 focus:border-cyan-400/50 focus:outline-none"
-              />
-
-              {(['all', 'log', 'warn', 'error'] as const).map((lvl) => (
-                <button
-                  key={lvl}
-                  type="button"
-                  onClick={() => setLogFilter(lvl)}
-                  className={`mercury-press px-1.5 py-0.5 rounded text-[10px] uppercase tabular-nums cursor-pointer whitespace-nowrap ${
-                    logFilter === lvl
-                      ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/45'
-                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                  }`}
-                >
-                  {lvl} ({logCounts[lvl]})
-                </button>
-              ))}
-
-              <button
-                type="button"
-                onClick={() => setLogs([])}
-                className="mercury-press ml-1 px-1.5 py-0.5 rounded text-[11px] hover:text-slate-100 cursor-pointer whitespace-nowrap"
-                title="Clear console logs"
-              >
-                Clear
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsConsoleExpanded((prev) => !prev)}
-                aria-label={isConsoleExpanded ? 'Compact console height' : 'Expand console height'}
-                className="mercury-press p-1 rounded hover:text-slate-100 cursor-pointer"
-                title={isConsoleExpanded ? 'Compact console height' : 'Expand console height'}
-              >
-                {isConsoleExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsConsoleDrawerOpen(false)}
-                aria-label="Close Console Drawer"
-                className="mercury-press p-1 rounded hover:text-slate-100 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-
-          <div
-            ref={consoleScrollRef}
-            className="flex-1 overflow-y-auto px-3 py-1.5 space-y-1 font-mono min-h-0"
-          >
-            {filteredLogs.length === 0 ? (
-              <div className="text-slate-500 italic py-1">
-                {logs.length === 0
-                  ? 'No console logs recorded yet. Run code or type an expression below.'
-                  : 'No console logs match the active filter.'}
-              </div>
-            ) : (
-              filteredLogs.map((log) => (
-                <div key={log.id} className="flex items-start gap-2 py-0.5 border-b border-white/[0.03] last:border-b-0">
-                  <span className="text-slate-500 shrink-0 tabular-nums">
-                    {new Date(log.timestamp).toLocaleTimeString()}
-                  </span>
-                  <span
-                    className={`shrink-0 uppercase text-[10px] font-bold px-1.5 py-0.2 rounded ${
-                      log.level === 'error'
-                        ? 'bg-rose-950 text-rose-300 border border-rose-500/30'
-                        : log.level === 'warn'
-                        ? 'bg-amber-950 text-amber-300 border border-amber-500/30'
-                        : 'bg-slate-800 text-cyan-300 border border-slate-700'
-                    }`}
-                  >
-                    {log.level}
-                  </span>
-                  <span
-                    className={`whitespace-pre-wrap break-all ${
-                      log.level === 'error'
-                        ? 'text-rose-200'
-                        : log.level === 'warn'
-                        ? 'text-amber-200'
-                        : 'text-slate-200'
-                    }`}
-                  >
-                    {log.message}
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
-
-          <form
-            onSubmit={handleRunConsoleEval}
-            className="flex items-center gap-2 px-3 py-1.5 bg-black/45 border-t border-white/10 shrink-0"
-          >
-            <span className="text-cyan-400 font-bold">&gt;</span>
-            <input
-              type="text"
-              aria-label="Sandbox JS evaluator"
-              value={consoleCommand}
-              onChange={(e) => setConsoleCommand(e.target.value)}
-              placeholder={
-                isLivePreviewVisible
-                  ? 'Evaluate JS inside isolated preview iframe (e.g. document.title)...'
-                  : 'Switch to Split or Preview mode to run sandbox JS expressions'
-              }
-              disabled={!isLivePreviewVisible}
-              className="flex-1 bg-transparent text-slate-200 placeholder:text-slate-500 focus:outline-none text-xs font-mono"
-            />
-            <button
-              type="submit"
-              disabled={!isLivePreviewVisible || !consoleCommand.trim()}
-              className="mercury-press px-2.5 py-0.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white text-[11px] flex items-center gap-1 cursor-pointer whitespace-nowrap"
-            >
-              <Send className="w-3 h-3" />
-              <span>Run</span>
-            </button>
-          </form>
-        </div>
-      )}
+      <ArtifactConsoleDrawer
+        logs={logs}
+        isOpen={isConsoleDrawerOpen}
+        isLivePreviewVisible={isLivePreviewVisible}
+        onClearLogs={handleConsoleClear}
+        onClose={() => setIsConsoleDrawerOpen(false)}
+        onEvaluateExpression={handleEvaluateExpression}
+      />
     </div>
   );
 };

@@ -10,7 +10,7 @@ import { useAssistantSentiment } from './hooks/useAssistantSentiment';
 import { hydrateVectorVault, similaritySearch } from './services/vectorStore';
 import { generateDeterministicEmbedding } from './services/snapshotPipeline';
 import { createCommit, rollbackToCommit, verifyCommitIntegrity } from './utils/versionControl';
-import { extractFilesFromResponse, resolveSnippetTargetPath, safeEvaluateMath } from './utils/toolExecutor';
+import { extractFilesFromResponse, safeEvaluateMath } from './utils/toolExecutor';
 import { runCodexPuterChat } from './utils/codexToolEngine';
 import {
   DEFAULT_EDGE_RIPPLE_INTENSITY,
@@ -60,6 +60,10 @@ import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
 import { ChatStream } from './components/ChatStream';
 import { WorkspaceTabType, PreviewCanvas } from './components/PreviewCanvas';
+import {
+  createSnippetArtifact,
+  type ActiveSnippetArtifact,
+} from './utils/artifactPreview';
 import { FileExplorerTab } from './components/FileExplorerTab';
 import { InteractiveTerminal } from './components/InteractiveTerminal';
 import { SandboxMetricsView } from './components/SandboxMetricsView';
@@ -297,6 +301,7 @@ export default function App() {
   const [githubRepo, setGithubRepo] = useState<GitHubRepoConfig>(INITIAL_GITHUB_REPO);
   const [backups, setBackups] = useState<SandboxBackup[]>(INITIAL_BACKUPS);
   const [externalPrompt, setExternalPrompt] = useState<string | undefined>(undefined);
+  const [activeSnippet, setActiveSnippet] = useState<ActiveSnippetArtifact | null>(null);
 
   // 2c. Live Vitest Watch Mode State
   const [watchMode, setWatchMode] = useState<boolean>(true);
@@ -1846,38 +1851,47 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
     setRightPanelTab((current) => (current === 'preview' ? 'preview' : 'split'));
   };
 
-  // Run model snippet or workspace code directly in Split-Screen Live Preview Canvas
+  // Commit an active isolated snippet into the workspace file tree
+  const handleApplySnippetToWorkspace = (snippet: ActiveSnippetArtifact) => {
+    setProject((prev) => {
+      const exists = prev.files.some((f) => f.path === snippet.filepath);
+      const updatedFiles = exists
+        ? prev.files.map((f) =>
+            f.path === snippet.filepath
+              ? { ...f, content: snippet.code, language: snippet.language, lastModified: Date.now() }
+              : f
+          )
+        : [
+            ...prev.files,
+            {
+              name: snippet.filepath.split('/').pop() || snippet.filepath,
+              path: snippet.filepath,
+              language: snippet.language,
+              content: snippet.code,
+              lastModified: Date.now(),
+            },
+          ];
+      return {
+        ...prev,
+        files: updatedFiles,
+        updatedAt: Date.now(),
+      };
+    });
+    setActiveFilePath(snippet.filepath);
+    setActiveSnippet(null);
+    setLastModifiedFile({ path: snippet.filepath, action: 'apply_snippet', timestamp: Date.now() });
+  };
+
+  // Run model snippet in isolated preview mode or workspace code directly in Live Preview Canvas
   const handleRunInCanvas = (code?: string, language?: string, filepath?: string) => {
-    if (code) {
-      const target = resolveSnippetTargetPath(code, language, filepath);
-      setProject((prev) => {
-        const exists = prev.files.some((f) => f.path === target.path);
-        const updatedFiles = exists
-          ? prev.files.map((f) =>
-              f.path === target.path
-                ? { ...f, content: code, language: target.language, lastModified: Date.now() }
-                : f
-            )
-          : [
-              ...prev.files,
-              {
-                name: target.path.split('/').pop() || target.path,
-                path: target.path,
-                language: target.language,
-                content: code,
-                lastModified: Date.now(),
-              },
-            ];
-        return {
-          ...prev,
-          files: updatedFiles,
-          updatedAt: Date.now(),
-        };
-      });
-      setActiveFilePath(target.path);
-      setLastModifiedFile({ path: target.path, action: 'run_snippet', timestamp: Date.now() });
+    if (code !== undefined) {
+      const artifact = createSnippetArtifact(code, language, filepath);
+      setActiveSnippet(artifact);
+      setLastModifiedFile({ path: artifact.filepath, action: 'run_snippet', timestamp: Date.now() });
+    } else {
+      setActiveSnippet(null);
     }
-    setRightPanelTab('split');
+    setRightPanelTab((current) => (current === 'preview' ? 'preview' : 'split'));
     setWorkbenchOpen(true);
   };
 
@@ -2588,6 +2602,9 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
                 activeFilePath={activeFilePath}
                 activeTab={rightPanelTab}
                 onChangeTab={setRightPanelTab}
+                activeSnippet={activeSnippet}
+                onClearActiveSnippet={() => setActiveSnippet(null)}
+                onApplySnippetToWorkspace={handleApplySnippetToWorkspace}
                 watchMode={watchMode}
                 watchTestStatus={watchTestStatus}
                 onDeviceMode={onDeviceMount.mode}

@@ -24,6 +24,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
 }) => {
   const lines = (code || '').trim().split('\n');
   const [copied, setCopied] = useState(false);
+  const [launchedCanvas, setLaunchedCanvas] = useState(false);
   const [isExpanded, setIsExpanded] = useState(lines.length <= 40);
 
   useEffect(() => {
@@ -51,6 +52,13 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const handleRunClick = () => {
+    if (!onRunInCanvas) return;
+    onRunInCanvas(code, language, filepath);
+    setLaunchedCanvas(true);
+    window.setTimeout(() => setLaunchedCanvas(false), 1200);
+  };
+
   const displayedLines = isExpanded ? lines : lines.slice(0, 30);
 
   return (
@@ -72,12 +80,26 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
         <div className="flex items-center gap-1.5 font-sans shrink-0">
           {onRunInCanvas && (
             <button
-              onClick={() => onRunInCanvas(code, language, filepath)}
-              className="flex items-center gap-1 px-2.5 py-1 rounded bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-800 text-xs font-medium transition-colors cursor-pointer"
+              type="button"
+              onClick={handleRunClick}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer whitespace-nowrap border ${
+                launchedCanvas
+                  ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                  : 'bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border-cyan-800'
+              }`}
               title="Run in Live Preview Canvas"
             >
-              <Play className="w-3 h-3 text-cyan-400" />
-              <span>Run in Canvas</span>
+              {launchedCanvas ? (
+                <>
+                  <Check className="w-3 h-3 text-emerald-400" />
+                  <span>Opened Canvas</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-3 h-3 text-cyan-400" />
+                  <span>Run in Canvas</span>
+                </>
+              )}
             </button>
           )}
 

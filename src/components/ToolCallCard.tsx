@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight, Play, CheckCircle2, AlertCircle, Loader2, Te
 
 interface ToolCallCardProps {
   toolCall: ToolCall;
-  onRunInCanvas?: (code: string) => void;
+  onRunInCanvas?: (code: string, language?: string, filepath?: string) => void;
 }
 
 export const ToolCallCard: React.FC<ToolCallCardProps> = ({ toolCall, onRunInCanvas }) => {
@@ -116,7 +116,18 @@ export const ToolCallCard: React.FC<ToolCallCardProps> = ({ toolCall, onRunInCan
                 <span>Output Data</span>
                 {toolCall.toolName === 'execute_code' && onRunInCanvas && toolCall.arguments.code && (
                   <button
-                    onClick={() => onRunInCanvas(toolCall.arguments.code)}
+                    type="button"
+                    onClick={() =>
+                      onRunInCanvas(
+                        String(toolCall.arguments.code),
+                        typeof toolCall.arguments.language === 'string'
+                          ? toolCall.arguments.language
+                          : 'javascript',
+                        typeof toolCall.arguments.filepath === 'string'
+                          ? toolCall.arguments.filepath
+                          : undefined
+                      )
+                    }
                     className="flex items-center gap-1 text-[11px] text-cyan-400 hover:text-cyan-300 font-sans cursor-pointer"
                   >
                     <Play className="w-3 h-3" /> Run in Canvas
