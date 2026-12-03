@@ -73,6 +73,21 @@ import {
   createDeploymentOrchestrator,
   verifyHonoCloudflareServiceLink,
 } from './src/utils/deploymentOrchestrator.ts';
+import {
+  INITIAL_ONX_WORK_ITEMS,
+  ONX_AUDIT_DOCUMENT_ID,
+  ONX_PROJECT_SPEC,
+  ONX_WORKSTREAMS,
+  buildCapabilityDiscoveryMatrix,
+  buildJiraCreateProjectPayload,
+  evaluateLeadershipStages,
+  evaluateOnxAcceptanceCriteria,
+  validateNewWorkItemInput,
+  type JiraReadbackSnapshot,
+  type KanbanColumnId,
+  type OnxWorkItem,
+} from './src/utils/originNexusGovernance.ts';
+
 
 const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
@@ -2800,6 +2815,413 @@ app.post('/api/cloudflare/deploy', (req: Request, res: Response) => {
 app.get('/api/deploy/history', (_req: Request, res: Response) => {
   return res.json({
     deployments: deploymentOrchestrator.getHistory(),
+  });
+});
+
+// ORIGIN NEXUS (ONX-LEAD-AUDIT-001) Program Governance & Jira Cloud REST v3 Integration
+let onxWorkItemsStore: OnxWorkItem[] = INITIAL_ONX_WORK_ITEMS.map((item) => ({ ...item }));
+let onxLastReadback: JiraReadbackSnapshot = {
+  checkedAt: Date.now(),
+  configured: Boolean(
+    process.env.JIRA_BASE_URL?.trim() &&
+      process.env.JIRA_USER_EMAIL?.trim() &&
+      process.env.JIRA_API_TOKEN?.trim()
+  ),
+  onxExists: false,
+  kanIntact: true,
+};
+
+async function getValidatedJiraConfig(): Promise<{
+  configured: boolean;
+  baseUrl?: string;
+  maskedHost?: string;
+  authHeader?: string;
+  error?: string;
+}> {
+  const rawBase = (process.env.JIRA_BASE_URL || '').trim().replace(/\/+$/, '');
+  const email = (process.env.JIRA_USER_EMAIL || '').trim();
+  const token = (process.env.JIRA_API_TOKEN || '').trim();
+
+  if (!rawBase || !email || !token) {
+    return {
+      configured: false,
+      error:
+        'Missing server-side JIRA_BASE_URL, JIRA_USER_EMAIL, or JIRA_API_TOKEN in environment secrets.',
+    };
+  }
+
+  try {
+    const parsed = await assertSafePublicHttpUrl(rawBase);
+    if (parsed.protocol !== 'https:') {
+      return {
+        configured: false,
+        error: 'JIRA_BASE_URL must use HTTPS.',
+      };
+    }
+    if (!parsed.hostname.endsWith('.atlassian.net')) {
+      return {
+        configured: false,
+        error: 'JIRA_BASE_URL must target an *.atlassian.net Jira Cloud tenant.',
+      };
+    }
+    const authHeader = `Basic ${Buffer.from(`${email}:${token}`, 'utf8').toString('base64')}`;
+    return {
+      configured: true,
+      baseUrl: parsed.origin,
+      maskedHost: parsed.hostname,
+      authHeader,
+    };
+  } catch (err: any) {
+    return {
+      configured: false,
+      error: err?.message || 'Invalid JIRA_BASE_URL configuration.',
+    };
+  }
+}
+
+async function performLiveJiraReadback(): Promise<JiraReadbackSnapshot> {
+  const cfg = await getValidatedJiraConfig();
+  if (!cfg.configured || !cfg.baseUrl || !cfg.authHeader) {
+    const snapshot: JiraReadbackSnapshot = {
+      checkedAt: Date.now(),
+      configured: false,
+      onxExists: false,
+      kanIntact: true,
+      error: cfg.error,
+    };
+    onxLastReadback = snapshot;
+    return snapshot;
+  }
+
+  try {
+    const headers = {
+      Authorization: cfg.authHeader,
+      Accept: 'application/json',
+    };
+
+    const [onxRes, kanRes] = await Promise.all([
+      fetch(`${cfg.baseUrl}/rest/api/3/project/${ONX_PROJECT_SPEC.projectKey}`, {
+        headers,
+        signal: AbortSignal.timeout(6000),
+      }),
+      fetch(`${cfg.baseUrl}/rest/api/3/project/${ONX_PROJECT_SPEC.preservedSiblingProject.key}`, {
+        headers,
+        signal: AbortSignal.timeout(6000),
+      }),
+    ]);
+
+    let onxExists = false;
+    let onxProjectType: string | undefined;
+    let onxLead: string | undefined;
+    let onxWorkflowStatuses: string[] = [];
+
+    if (onxRes.ok) {
+      const onxData = (await onxRes.json()) as Record<string, any>;
+      onxExists = true;
+      onxProjectType = typeof onxData.projectTypeKey === 'string' ? onxData.projectTypeKey : undefined;
+      onxLead = typeof onxData.lead?.displayName === 'string' ? onxData.lead.displayName : undefined;
+
+      try {
+        const statusRes = await fetch(
+          `${cfg.baseUrl}/rest/api/3/project/${ONX_PROJECT_SPEC.projectKey}/statuses`,
+          { headers, signal: AbortSignal.timeout(5000) }
+        );
+        if (statusRes.ok) {
+          const statusPayload = (await statusRes.json()) as Array<{
+            statuses?: Array<{ name?: string }>;
+          }>;
+          const names = new Set<string>();
+          for (const issueType of Array.isArray(statusPayload) ? statusPayload : []) {
+            for (const st of Array.isArray(issueType.statuses) ? issueType.statuses : []) {
+              if (st?.name) names.add(String(st.name));
+            }
+          }
+          onxWorkflowStatuses = Array.from(names);
+        }
+      } catch {
+        onxWorkflowStatuses = [];
+      }
+    }
+
+    let kanIntact = false;
+    let kanProjectName: string | undefined;
+    if (kanRes.ok) {
+      const kanData = (await kanRes.json()) as Record<string, any>;
+      kanIntact = true;
+      kanProjectName = typeof kanData.name === 'string' ? kanData.name : 'KAN';
+    }
+
+    const snapshot: JiraReadbackSnapshot = {
+      checkedAt: Date.now(),
+      configured: true,
+      jiraBaseUrlMasked: cfg.maskedHost,
+      onxExists,
+      onxProjectType,
+      onxLead,
+      onxWorkflowStatuses,
+      kanIntact,
+      kanProjectName,
+      error: onxExists ? undefined : `Jira returned HTTP ${onxRes.status} for project ONX`,
+    };
+    onxLastReadback = snapshot;
+    return snapshot;
+  } catch (err: any) {
+    const snapshot: JiraReadbackSnapshot = {
+      checkedAt: Date.now(),
+      configured: true,
+      jiraBaseUrlMasked: cfg.maskedHost,
+      onxExists: false,
+      kanIntact: false,
+      error: err?.message || 'Live Jira REST read-back failed.',
+    };
+    onxLastReadback = snapshot;
+    return snapshot;
+  }
+}
+
+app.get('/api/origin-nexus/state', async (_req: Request, res: Response) => {
+  const cfg = await getValidatedJiraConfig();
+  const readback: JiraReadbackSnapshot = {
+    ...onxLastReadback,
+    configured: cfg.configured,
+    jiraBaseUrlMasked: cfg.maskedHost,
+    error: cfg.configured ? onxLastReadback.error : cfg.error,
+  };
+  return res.json({
+    success: true,
+    auditDocumentId: ONX_AUDIT_DOCUMENT_ID,
+    projectSpec: ONX_PROJECT_SPEC,
+    readback,
+    capabilities: buildCapabilityDiscoveryMatrix(cfg.configured),
+    stages: evaluateLeadershipStages(readback),
+    acceptance: evaluateOnxAcceptanceCriteria(readback, onxWorkItemsStore),
+    workstreams: ONX_WORKSTREAMS,
+    workItems: onxWorkItemsStore,
+  });
+});
+
+app.post('/api/origin-nexus/discover', async (_req: Request, res: Response) => {
+  const cfg = await getValidatedJiraConfig();
+  let myselfCheck: { ok: boolean; accountId?: string; displayName?: string; status?: number } | null = null;
+
+  if (cfg.configured && cfg.baseUrl && cfg.authHeader) {
+    try {
+      const meRes = await fetch(`${cfg.baseUrl}/rest/api/3/myself`, {
+        headers: {
+          Authorization: cfg.authHeader,
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (meRes.ok) {
+        const meData = (await meRes.json()) as Record<string, any>;
+        myselfCheck = {
+          ok: true,
+          accountId: typeof meData.accountId === 'string' ? meData.accountId : undefined,
+          displayName: typeof meData.displayName === 'string' ? meData.displayName : undefined,
+          status: meRes.status,
+        };
+      } else {
+        myselfCheck = { ok: false, status: meRes.status };
+      }
+    } catch {
+      myselfCheck = { ok: false };
+    }
+  }
+
+  const readback = await performLiveJiraReadback();
+  return res.json({
+    success: true,
+    configured: cfg.configured,
+    maskedHost: cfg.maskedHost,
+    myselfCheck,
+    readback,
+    capabilities: buildCapabilityDiscoveryMatrix(cfg.configured),
+  });
+});
+
+app.get('/api/origin-nexus/jira/readback', async (_req: Request, res: Response) => {
+  const readback = await performLiveJiraReadback();
+  return res.status(readback.configured ? 200 : 412).json({
+    success: readback.onxExists && readback.kanIntact,
+    readback,
+    acceptance: evaluateOnxAcceptanceCriteria(readback, onxWorkItemsStore),
+    stages: evaluateLeadershipStages(readback),
+  });
+});
+
+app.post('/api/origin-nexus/jira/establish', async (req: Request, res: Response) => {
+  const { founderAuthorized } = (req.body || {}) as { founderAuthorized?: unknown };
+  if (founderAuthorized !== true) {
+    return res.status(403).json({
+      success: false,
+      evidenceState: 'DECLARED',
+      error: 'Explicit Founder authorization flag is required before executing Jira project creation.',
+    });
+  }
+
+  const cfg = await getValidatedJiraConfig();
+  if (!cfg.configured || !cfg.baseUrl || !cfg.authHeader) {
+    const readback = await performLiveJiraReadback();
+    return res.status(412).json({
+      success: false,
+      evidenceState: 'PROPOSED',
+      error: cfg.error || 'Jira Cloud REST credentials are not configured on the server.',
+      capabilities: buildCapabilityDiscoveryMatrix(false),
+      readback,
+      acceptance: evaluateOnxAcceptanceCriteria(readback, onxWorkItemsStore),
+    });
+  }
+
+  try {
+    const headers = {
+      Authorization: cfg.authHeader,
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    };
+
+    // Verify current read-back first so we never duplicate ONX or mutate KAN
+    const initialReadback = await performLiveJiraReadback();
+    if (initialReadback.onxExists) {
+      return res.json({
+        success: true,
+        alreadyExisted: true,
+        evidenceState: 'VERIFIED',
+        readback: initialReadback,
+        acceptance: evaluateOnxAcceptanceCriteria(initialReadback, onxWorkItemsStore),
+        stages: evaluateLeadershipStages(initialReadback),
+      });
+    }
+
+    // Fetch authenticated user accountId for Jira project lead requirement
+    const meRes = await fetch(`${cfg.baseUrl}/rest/api/3/myself`, {
+      headers,
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!meRes.ok) {
+      return res.status(meRes.status).json({
+        success: false,
+        evidenceState: 'PROPOSED',
+        error: `Jira authentication check (/rest/api/3/myself) returned HTTP ${meRes.status}.`,
+      });
+    }
+    const meData = (await meRes.json()) as { accountId?: string };
+    const payload = buildJiraCreateProjectPayload(meData.accountId);
+
+    const createRes = await fetch(`${cfg.baseUrl}/rest/api/3/project`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!createRes.ok) {
+      const errText = await createRes.text().catch(() => '');
+      return res.status(createRes.status).json({
+        success: false,
+        evidenceState: 'PROPOSED',
+        error: `Jira project creation failed with HTTP ${createRes.status}: ${errText.slice(0, 300)}`,
+      });
+    }
+
+    // Mandatory Stage 6 independent read-back verification immediately after creation
+    const verifiedReadback = await performLiveJiraReadback();
+    return res.status(verifiedReadback.onxExists ? 201 : 202).json({
+      success: verifiedReadback.onxExists && verifiedReadback.kanIntact,
+      evidenceState: verifiedReadback.onxExists && verifiedReadback.kanIntact ? 'VERIFIED' : 'EXECUTED',
+      readback: verifiedReadback,
+      acceptance: evaluateOnxAcceptanceCriteria(verifiedReadback, onxWorkItemsStore),
+      stages: evaluateLeadershipStages(verifiedReadback),
+    });
+  } catch (err: any) {
+    return res.status(502).json({
+      success: false,
+      evidenceState: 'PROPOSED',
+      error: err?.message || 'Unexpected error communicating with Jira Cloud REST API.',
+    });
+  }
+});
+
+app.post('/api/origin-nexus/work-items', (req: Request, res: Response) => {
+  const { title, workstream, type, priority, commitOrPrRef, securityGateRequired, assignee } =
+    (req.body || {}) as Record<string, unknown>;
+
+  const check = validateNewWorkItemInput({
+    title,
+    workstream,
+    type,
+    priority,
+    commitOrPrRef,
+  });
+  if (!check.ok) {
+    return res.status(400).json({ success: false, error: check.error });
+  }
+
+  const wsDef = ONX_WORKSTREAMS.find((w) => w.id === workstream);
+  const nextNum = onxWorkItemsStore.length + 1;
+  const newItem: OnxWorkItem = {
+    id: `onx-${nextNum}-${Date.now()}`,
+    key: `ONX-${nextNum}`,
+    title: String(title).trim(),
+    workstream: workstream as OnxWorkItem['workstream'],
+    type: type as OnxWorkItem['type'],
+    priority: priority as OnxWorkItem['priority'],
+    column: type === 'Security' || type === 'Verification' ? 'security_verification' : 'backlog',
+    repository: wsDef?.repository || 'atomic-nexus-liquid-os',
+    commitOrPrRef:
+      typeof commitOrPrRef === 'string' && commitOrPrRef.trim() ? commitOrPrRef.trim() : undefined,
+    securityGateRequired: Boolean(securityGateRequired),
+    evidenceState: 'IMPLEMENTED',
+    assignee:
+      typeof assignee === 'string' && assignee.trim()
+        ? assignee.trim().slice(0, 60)
+        : wsDef?.owner || 'Program Lead',
+    createdAt: Date.now(),
+  };
+
+  onxWorkItemsStore = [newItem, ...onxWorkItemsStore];
+  return res.status(201).json({
+    success: true,
+    workItem: newItem,
+    workItems: onxWorkItemsStore,
+    acceptance: evaluateOnxAcceptanceCriteria(onxLastReadback, onxWorkItemsStore),
+  });
+});
+
+app.post('/api/origin-nexus/work-items/:id/move', (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { column } = (req.body || {}) as { column?: unknown };
+  const validColumns: KanbanColumnId[] = [
+    'backlog',
+    'ready',
+    'in_progress',
+    'security_verification',
+    'done',
+  ];
+  if (!validColumns.includes(column as KanbanColumnId)) {
+    return res.status(400).json({ success: false, error: 'Invalid Kanban column.' });
+  }
+
+  const targetIndex = onxWorkItemsStore.findIndex((item) => item.id === id);
+  if (targetIndex === -1) {
+    return res.status(404).json({ success: false, error: 'Work item not found.' });
+  }
+
+  const updated = {
+    ...onxWorkItemsStore[targetIndex],
+    column: column as KanbanColumnId,
+    evidenceState:
+      column === 'done'
+        ? ('VERIFIED' as const)
+        : onxWorkItemsStore[targetIndex].evidenceState,
+  };
+  onxWorkItemsStore = onxWorkItemsStore.map((item, idx) => (idx === targetIndex ? updated : item));
+
+  return res.json({
+    success: true,
+    workItem: updated,
+    workItems: onxWorkItemsStore,
+    acceptance: evaluateOnxAcceptanceCriteria(onxLastReadback, onxWorkItemsStore),
   });
 });
 

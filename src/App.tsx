@@ -76,6 +76,7 @@ import {
 import { ScriptsBackupsTab } from './components/ScriptsBackupsTab';
 import { CodeEditor } from './components/CodeEditor';
 import { ArchitectureView } from './components/ArchitectureView';
+import { OriginNexusTab } from './components/OriginNexusTab';
 import { SettingsModal } from './components/SettingsModal';
 import { SecurityModal } from './components/SecurityModal';
 import { DeployModal } from './components/DeployModal';
@@ -2741,6 +2742,19 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
                     onOpenManifest={() => setIsManifestOpen(true)}
                     onOpenEnterpriseMcp={() => setIsEnterpriseMcpOpen(true)}
                     onOpenKineticMonolith={() => setIsKineticMonolithOpen(true)}
+                  />
+                }
+                renderOriginNexus={
+                  <OriginNexusTab
+                    onRunInCanvas={handleRunInCanvas}
+                    onSendToChat={(prompt) => {
+                      setExternalPrompt(prompt);
+                      setWorkbenchOpen(false);
+                      setSpatialState((prev) =>
+                        transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
+                      );
+                      setConsoleFocusNonce((n) => n + 1);
+                    }}
                   />
                 }
                 renderSettings={

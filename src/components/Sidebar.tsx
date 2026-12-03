@@ -89,6 +89,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
     { id: 'preview', label: 'Preview', meta: 'Live Sandbox', icon: Eye },
+    { id: 'origin_nexus', label: 'Origin Nexus', meta: 'ONX · Governance', icon: ShieldCheck },
     { id: 'files', label: 'File Explorer', meta: 'Master Tree', icon: HardDrive },
     { id: 'contract', label: 'Contract Registry', meta: 'AN-EVC-001', icon: ShieldCheck },
     { id: 'testing', label: 'Testing', meta: 'Vitest + V8', icon: FlaskConical },
