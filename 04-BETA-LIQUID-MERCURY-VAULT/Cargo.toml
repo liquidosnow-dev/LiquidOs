@@ -1,0 +1,22 @@
+[package]
+name = "beta-liquid-mercury-vault"
+version = "0.1.0"
+edition = "2021"
+description = "Tier 04 Beta Liquid Mercury Vault: WAL-mode SQLite pool, FTS5 BM25 indexing, hybrid RRF vector+lexical retrieval, zeroize envelope encryption, and Merkle provenance commitments"
+license = "Apache-2.0"
+
+[lib]
+name = "beta_liquid_mercury_vault"
+path = "src/lib.rs"
+
+[features]
+default = ["fts5"]
+fts5 = []
+
+[dependencies]
+rusqlite = { version = "0.32", features = ["bundled", "hooks"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+tokio = { version = "1.40", features = ["full"] }
+zeroize = { version = "1.8", features = ["derive"] }

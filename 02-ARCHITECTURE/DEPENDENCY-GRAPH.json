@@ -1,0 +1,3809 @@
+{
+  "schemaVersion": "tier02.dependency-graph.v1",
+  "epoch": 8,
+  "trustBoundary": {
+    "immutableCore": "an_nexus/ (+ scripts/ gates)",
+    "policyEnforcementPoint": "server.ts (+ src/utils/serverControlPlane.ts, src/services/nexusBridge.ts)",
+    "applicationPlane": "src/App.tsx, src/components/, src/services/, src/engine/, src/utils/"
+  },
+  "summary": {
+    "totalNodes": 140,
+    "totalEdges": 371,
+    "countsByLayer": {
+      "app_plane_ui_components": 58,
+      "app_plane_services_and_engine": 12,
+      "app_plane_utils_and_verifiers": 28,
+      "policy_enforcement_point": 1,
+      "immutable_substrate_core": 41
+    },
+    "componentToSubstrateChains": 39
+  },
+  "componentToSubstrateChains": [
+    {
+      "component": "src/App.tsx",
+      "utils": [
+        "src/utils/artifactPreview.ts",
+        "src/utils/clientEd25519Verifier.ts",
+        "src/utils/codexToolEngine.ts",
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/mercuryAesthetics.ts",
+        "src/utils/onDeviceFs.ts",
+        "src/utils/realistEcosystem.ts",
+        "src/utils/sandboxEngine.ts",
+        "src/utils/spatialNavigation.ts",
+        "src/utils/toolExecutor.ts",
+        "src/utils/versionControl.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/access_state.py",
+        "an_nexus/audit_log.py",
+        "an_nexus/contracts/an_evc_001.schema.json",
+        "an_nexus/contracts/global_mode_001.schema.json",
+        "an_nexus/contracts/liq_ledger_v1.schema.json",
+        "an_nexus/contracts/pva_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/jcs.py",
+        "an_nexus/keystore.py",
+        "an_nexus/signing.py"
+      ]
+    },
+    {
+      "component": "src/components/ArchitectureView.tsx",
+      "utils": [
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/liquidChromeOs.ts",
+        "src/utils/sovereignSubstrate.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/access_state.py",
+        "an_nexus/audit_log.py",
+        "an_nexus/contracts/an_evc_001.schema.json",
+        "an_nexus/contracts/global_mode_001.schema.json",
+        "an_nexus/contracts/liq_ledger_v1.schema.json",
+        "an_nexus/contracts/pva_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/jcs.py",
+        "an_nexus/keystore.py",
+        "an_nexus/native/an_nexus_sqlite/src/lib.rs",
+        "an_nexus/rule_s4.py",
+        "an_nexus/signing.py",
+        "an_nexus/vdbe_authorizer.py"
+      ]
+    },
+    {
+      "component": "src/components/ArtifactConsoleDrawer.tsx",
+      "utils": [
+        "src/utils/artifactPreview.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/ChatStream.tsx",
+      "utils": [
+        "src/utils/inspireSearchRouter.ts",
+        "src/utils/toolExecutor.ts",
+        "src/utils/voiceDictation.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/CodeEditor.tsx",
+      "utils": [
+        "src/utils/codeLinter.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/ContractHandoffTab.tsx",
+      "utils": [
+        "src/utils/contractRegistry.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/contracts/an_evc_001.schema.json",
+        "an_nexus/contracts/liq_ledger_v1.schema.json",
+        "an_nexus/contracts/pva_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/jcs.py",
+        "an_nexus/keystore.py",
+        "an_nexus/signing.py"
+      ]
+    },
+    {
+      "component": "src/components/DeployModal.tsx",
+      "utils": [
+        "src/utils/clientEd25519Verifier.ts",
+        "src/utils/ingestionControlPlane.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/access_state.py",
+        "an_nexus/audit_log.py",
+        "an_nexus/contracts/an_evc_001.schema.json",
+        "an_nexus/contracts/global_mode_001.schema.json",
+        "an_nexus/contracts/liq_ledger_v1.schema.json",
+        "an_nexus/contracts/pva_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/jcs.py",
+        "an_nexus/keystore.py",
+        "an_nexus/signing.py"
+      ]
+    },
+    {
+      "component": "src/components/EnterpriseMcpModal.tsx",
+      "utils": [
+        "src/utils/liquidArchitectureEngine.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/annex.py",
+        "an_nexus/contracts/ait_pip_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/gates.py",
+        "an_nexus/keystore.py",
+        "an_nexus/signing.py"
+      ]
+    },
+    {
+      "component": "src/components/FileExplorerTab.tsx",
+      "utils": [
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/onDeviceFs.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/access_state.py",
+        "an_nexus/audit_log.py",
+        "an_nexus/contracts/an_evc_001.schema.json",
+        "an_nexus/contracts/global_mode_001.schema.json",
+        "an_nexus/contracts/liq_ledger_v1.schema.json",
+        "an_nexus/contracts/pva_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/jcs.py",
+        "an_nexus/keystore.py",
+        "an_nexus/signing.py"
+      ]
+    },
+    {
+      "component": "src/components/IngressShieldModal.tsx",
+      "utils": [
+        "src/utils/liquidArchitectureEngine.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/annex.py",
+        "an_nexus/contracts/ait_pip_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/gates.py",
+        "an_nexus/keystore.py",
+        "an_nexus/signing.py"
+      ]
+    },
+    {
+      "component": "src/components/InspireCommandDrawer.tsx",
+      "utils": [
+        "src/utils/inspireSearchRouter.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/InteractiveTerminal.tsx",
+      "utils": [
+        "src/utils/sandboxEngine.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/IsolatedArtifactFrame.tsx",
+      "utils": [
+        "src/utils/artifactPreview.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/KineticMonolithView.tsx",
+      "utils": [
+        "src/utils/liquidArchitectureEngine.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/annex.py",
+        "an_nexus/contracts/ait_pip_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/gates.py",
+        "an_nexus/keystore.py",
+        "an_nexus/signing.py"
+      ]
+    },
+    {
+      "component": "src/components/ModelAllowlistModal.tsx",
+      "utils": [
+        "src/utils/liquidArchitectureEngine.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/annex.py",
+        "an_nexus/contracts/ait_pip_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/gates.py",
+        "an_nexus/keystore.py",
+        "an_nexus/signing.py"
+      ]
+    },
+    {
+      "component": "src/components/OriginNexusTab.tsx",
+      "utils": [
+        "src/utils/originNexusGovernance.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/PlayStoreAuditView.tsx",
+      "utils": [
+        "src/utils/playStoreAudit.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/PreviewCanvas.tsx",
+      "utils": [
+        "src/utils/artifactPreview.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/PublishTab.tsx",
+      "utils": [
+        "src/utils/ingestionControlPlane.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/access_state.py",
+        "an_nexus/audit_log.py",
+        "an_nexus/contracts/an_evc_001.schema.json",
+        "an_nexus/contracts/global_mode_001.schema.json",
+        "an_nexus/contracts/liq_ledger_v1.schema.json",
+        "an_nexus/contracts/pva_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/jcs.py",
+        "an_nexus/keystore.py",
+        "an_nexus/signing.py"
+      ]
+    },
+    {
+      "component": "src/components/RealistSuiteModal.tsx",
+      "utils": [
+        "src/utils/realistEcosystem.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/SecurityModal.tsx",
+      "utils": [
+        "src/utils/securityCrypto.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/digests.py",
+        "an_nexus/keystore.py",
+        "an_nexus/signing.py"
+      ]
+    },
+    {
+      "component": "src/components/SettingsModal.tsx",
+      "utils": [
+        "src/utils/mercuryAesthetics.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/SourceInventoryModal.tsx",
+      "utils": [
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/utils/masterSourcesCatalog.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/annex.py",
+        "an_nexus/contracts/ait_pip_001.schema.json",
+        "an_nexus/contracts/an_evc_001.schema.json",
+        "an_nexus/contracts/liq_ledger_v1.schema.json",
+        "an_nexus/contracts/pva_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/gates.py",
+        "an_nexus/jcs.py",
+        "an_nexus/keystore.py",
+        "an_nexus/native/an_nexus_sqlite/src/lib.rs",
+        "an_nexus/rule_s4.py",
+        "an_nexus/signing.py",
+        "an_nexus/vdbe_authorizer.py"
+      ]
+    },
+    {
+      "component": "src/components/TestTrendAnalytics.tsx",
+      "utils": [
+        "src/utils/testMetricsStore.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/TestingTab.tsx",
+      "utils": [
+        "src/utils/testMetricsStore.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/VersionControlDrawer.tsx",
+      "utils": [
+        "src/utils/versionControl.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/contracts/an_evc_001.schema.json",
+        "an_nexus/contracts/liq_ledger_v1.schema.json",
+        "an_nexus/contracts/pva_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/jcs.py",
+        "an_nexus/keystore.py",
+        "an_nexus/signing.py"
+      ]
+    },
+    {
+      "component": "src/components/WayopenManifestDrawer.tsx",
+      "utils": [
+        "src/utils/liquidArchitectureEngine.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/annex.py",
+        "an_nexus/contracts/ait_pip_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/gates.py",
+        "an_nexus/keystore.py",
+        "an_nexus/signing.py"
+      ]
+    },
+    {
+      "component": "src/components/core/CentralAI.tsx",
+      "utils": [
+        "src/utils/spatialNavigation.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/core/CommandConsole.tsx",
+      "utils": [
+        "src/utils/sandboxEngine.ts",
+        "src/utils/toolExecutor.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/core/DirectionalPanel.tsx",
+      "utils": [
+        "src/utils/spatialNavigation.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/core/SpatialNavigation.tsx",
+      "utils": [
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/realistEcosystem.ts",
+        "src/utils/spatialNavigation.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/access_state.py",
+        "an_nexus/audit_log.py",
+        "an_nexus/contracts/an_evc_001.schema.json",
+        "an_nexus/contracts/global_mode_001.schema.json",
+        "an_nexus/contracts/liq_ledger_v1.schema.json",
+        "an_nexus/contracts/pva_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/jcs.py",
+        "an_nexus/keystore.py",
+        "an_nexus/signing.py"
+      ]
+    },
+    {
+      "component": "src/components/core/SystemStatus.tsx",
+      "utils": [
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/spatialNavigation.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/access_state.py",
+        "an_nexus/audit_log.py",
+        "an_nexus/contracts/an_evc_001.schema.json",
+        "an_nexus/contracts/global_mode_001.schema.json",
+        "an_nexus/contracts/liq_ledger_v1.schema.json",
+        "an_nexus/contracts/pva_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/jcs.py",
+        "an_nexus/keystore.py",
+        "an_nexus/signing.py"
+      ]
+    },
+    {
+      "component": "src/components/navigation/NavigationDock.tsx",
+      "utils": [
+        "src/utils/spatialNavigation.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/navigation/TransitionController.tsx",
+      "utils": [
+        "src/utils/spatialNavigation.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/panels/BentoCommandMatrix.tsx",
+      "utils": [
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/realistEcosystem.ts",
+        "src/utils/spatialNavigation.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/access_state.py",
+        "an_nexus/audit_log.py",
+        "an_nexus/contracts/an_evc_001.schema.json",
+        "an_nexus/contracts/global_mode_001.schema.json",
+        "an_nexus/contracts/liq_ledger_v1.schema.json",
+        "an_nexus/contracts/pva_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/jcs.py",
+        "an_nexus/keystore.py",
+        "an_nexus/signing.py"
+      ]
+    },
+    {
+      "component": "src/components/panels/ProjectWorkspace.tsx",
+      "utils": [
+        "src/utils/spatialNavigation.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/panels/SystemTelemetry.tsx",
+      "utils": [
+        "src/utils/ingestionControlPlane.ts"
+      ],
+      "reachedSubstrateModules": [
+        "an_nexus/access_state.py",
+        "an_nexus/audit_log.py",
+        "an_nexus/contracts/an_evc_001.schema.json",
+        "an_nexus/contracts/global_mode_001.schema.json",
+        "an_nexus/contracts/liq_ledger_v1.schema.json",
+        "an_nexus/contracts/pva_001.schema.json",
+        "an_nexus/digests.py",
+        "an_nexus/jcs.py",
+        "an_nexus/keystore.py",
+        "an_nexus/signing.py"
+      ]
+    },
+    {
+      "component": "src/components/panels/ToolLibrary.tsx",
+      "utils": [
+        "src/utils/codexToolEngine.ts",
+        "src/utils/spatialNavigation.ts"
+      ],
+      "reachedSubstrateModules": []
+    },
+    {
+      "component": "src/components/ui/MotionLayer.tsx",
+      "utils": [
+        "src/utils/spatialNavigation.ts"
+      ],
+      "reachedSubstrateModules": []
+    }
+  ],
+  "nodes": [
+    {
+      "id": "src/App.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/ArchitectureView.tsx",
+        "src/components/ChatStream.tsx",
+        "src/components/CodeEditor.tsx",
+        "src/components/ContractHandoffTab.tsx",
+        "src/components/DeployModal.tsx",
+        "src/components/EnterpriseMcpModal.tsx",
+        "src/components/FileExplorerTab.tsx",
+        "src/components/Header.tsx",
+        "src/components/IngressShieldModal.tsx",
+        "src/components/InteractiveTerminal.tsx",
+        "src/components/KineticMonolithView.tsx",
+        "src/components/ModelAllowlistModal.tsx",
+        "src/components/OriginNexusTab.tsx",
+        "src/components/PWAInstallButton.tsx",
+        "src/components/PlayStoreAuditView.tsx",
+        "src/components/PreviewCanvas.tsx",
+        "src/components/PublishTab.tsx",
+        "src/components/RealistSuiteModal.tsx",
+        "src/components/SandboxMetricsView.tsx",
+        "src/components/ScriptsBackupsTab.tsx",
+        "src/components/SecurityModal.tsx",
+        "src/components/SettingsModal.tsx",
+        "src/components/Sidebar.tsx",
+        "src/components/SourceInventoryModal.tsx",
+        "src/components/TestingTab.tsx",
+        "src/components/TutorialTab.tsx",
+        "src/components/VersionControlDrawer.tsx",
+        "src/components/WayopenManifestDrawer.tsx",
+        "src/components/core/SpatialNavigation.tsx",
+        "src/components/core/SystemStatus.tsx",
+        "src/components/navigation/NavigationDock.tsx",
+        "src/components/ui/LiquidBackdrop.tsx",
+        "src/engine/recursiveEngine.ts",
+        "src/hooks/useAssistantSentiment.ts",
+        "src/services/snapshotPipeline.ts",
+        "src/services/templates.ts",
+        "src/services/vectorStore.ts",
+        "src/types/index.ts",
+        "src/types/sandbox.ts",
+        "src/utils/artifactPreview.ts",
+        "src/utils/clientEd25519Verifier.ts",
+        "src/utils/codexToolEngine.ts",
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/mercuryAesthetics.ts",
+        "src/utils/onDeviceFs.ts",
+        "src/utils/realistEcosystem.ts",
+        "src/utils/sandboxEngine.ts",
+        "src/utils/spatialNavigation.ts",
+        "src/utils/toolExecutor.ts",
+        "src/utils/versionControl.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/ArchitectureView.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/types/index.ts",
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/liquidChromeOs.ts",
+        "src/utils/sovereignSubstrate.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/ArtifactConsoleDrawer.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/utils/artifactPreview.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/ChatStream.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/CodeBlock.tsx",
+        "src/components/InspireCommandDrawer.tsx",
+        "src/components/MercuryEdgeRipple.tsx",
+        "src/components/MercuryFrameGlow.tsx",
+        "src/components/MercurySphere.tsx",
+        "src/components/MercuryTooltip.tsx",
+        "src/components/ToolCallCard.tsx",
+        "src/hooks/useMercuryFrameGlow.ts",
+        "src/types/index.ts",
+        "src/utils/inspireSearchRouter.ts",
+        "src/utils/toolExecutor.ts",
+        "src/utils/voiceDictation.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/CoalitionHandshakeModal.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/CodeBlock.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/CodeEditor.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/types/index.ts",
+        "src/utils/codeLinter.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/CommandHUD.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/services/nexusBridge.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/ContractHandoffTab.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/utils/contractRegistry.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/DeployModal.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/types/index.ts",
+        "src/types/sandbox.ts",
+        "src/utils/clientEd25519Verifier.ts",
+        "src/utils/ingestionControlPlane.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/EnterpriseMcpModal.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/types/architecture.ts",
+        "src/utils/liquidArchitectureEngine.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/FileExplorerTab.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/CoalitionHandshakeModal.tsx",
+        "src/types/index.ts",
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/onDeviceFs.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/Header.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/MercuryEdgeRipple.tsx",
+        "src/components/MercuryFrameGlow.tsx",
+        "src/components/MercurySphere.tsx",
+        "src/components/MercuryTooltip.tsx",
+        "src/components/PWAInstallButton.tsx",
+        "src/hooks/useMercuryFrameGlow.ts",
+        "src/types/index.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/IngressShieldModal.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/types/architecture.ts",
+        "src/utils/liquidArchitectureEngine.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/InspireCommandDrawer.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/utils/inspireSearchRouter.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/InteractiveTerminal.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/types/index.ts",
+        "src/types/sandbox.ts",
+        "src/utils/sandboxEngine.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/IsolatedArtifactFrame.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/utils/artifactPreview.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/KineticMonolithView.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/types/architecture.ts",
+        "src/utils/liquidArchitectureEngine.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/MercuryEdgeRipple.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/MercuryFrameGlow.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/MercurySphere.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/assets/images/liquidos_one_logo_1795968114855.jpg"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/MercuryTooltip.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/ModelAllowlistModal.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/types/architecture.ts",
+        "src/utils/liquidArchitectureEngine.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/OriginNexusTab.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/utils/originNexusGovernance.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/PWAInstallButton.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/hooks/usePWAInstall.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/PlayStoreAuditView.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/utils/playStoreAudit.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/PreviewCanvas.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/ArtifactConsoleDrawer.tsx",
+        "src/components/IsolatedArtifactFrame.tsx",
+        "src/components/MercuryEdgeRipple.tsx",
+        "src/components/MercuryFrameGlow.tsx",
+        "src/components/MercuryTooltip.tsx",
+        "src/hooks/useMercuryFrameGlow.ts",
+        "src/services/vectorStore.ts",
+        "src/types/index.ts",
+        "src/utils/artifactPreview.ts",
+        "src/workers/captureWorker.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/PublishTab.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/PlayStoreAuditView.tsx",
+        "src/types/sandbox.ts",
+        "src/utils/ingestionControlPlane.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/RealistSuiteModal.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/utils/realistEcosystem.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/SandboxMetricsView.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/types/sandbox.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/ScriptsBackupsTab.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/types/index.ts",
+        "src/types/sandbox.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/SecurityModal.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/utils/securityCrypto.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/SettingsModal.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/MercuryEdgeRipple.tsx",
+        "src/components/MercuryFrameGlow.tsx",
+        "src/components/MercurySphere.tsx",
+        "src/hooks/useMercuryFrameGlow.ts",
+        "src/types/index.ts",
+        "src/utils/mercuryAesthetics.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/Sidebar.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/MercuryEdgeRipple.tsx",
+        "src/components/MercuryFrameGlow.tsx",
+        "src/components/MercurySphere.tsx",
+        "src/components/MercuryTooltip.tsx",
+        "src/components/PreviewCanvas.tsx",
+        "src/hooks/useMercuryFrameGlow.ts",
+        "src/services/templates.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/SourceInventoryModal.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/types/architecture.ts",
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/utils/masterSourcesCatalog.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/TestTrendAnalytics.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/utils/testMetricsStore.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/TestingTab.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/TestTrendAnalytics.tsx",
+        "src/utils/testMetricsStore.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/ToolCallCard.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/types/index.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/TutorialTab.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/PreviewCanvas.tsx"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/VersionControlDrawer.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/types/index.ts",
+        "src/utils/versionControl.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/WayopenManifestDrawer.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/types/architecture.ts",
+        "src/utils/liquidArchitectureEngine.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/core/CentralAI.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/MercurySphere.tsx",
+        "src/types/index.ts",
+        "src/utils/spatialNavigation.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/core/CommandConsole.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/ToolCallCard.tsx",
+        "src/types/index.ts",
+        "src/types/sandbox.ts",
+        "src/utils/sandboxEngine.ts",
+        "src/utils/toolExecutor.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/core/DirectionalPanel.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/ui/GlassPanel.tsx",
+        "src/components/ui/MotionLayer.tsx",
+        "src/utils/spatialNavigation.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/core/SpatialNavigation.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/PreviewCanvas.tsx",
+        "src/components/core/CentralAI.tsx",
+        "src/components/core/CommandConsole.tsx",
+        "src/components/core/DirectionalPanel.tsx",
+        "src/components/navigation/TransitionController.tsx",
+        "src/components/panels/BentoCommandMatrix.tsx",
+        "src/components/panels/ProjectWorkspace.tsx",
+        "src/components/panels/SystemTelemetry.tsx",
+        "src/components/panels/ToolLibrary.tsx",
+        "src/types/index.ts",
+        "src/types/sandbox.ts",
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/realistEcosystem.ts",
+        "src/utils/spatialNavigation.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/core/SystemStatus.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/types/index.ts",
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/spatialNavigation.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/navigation/NavigationDock.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/utils/spatialNavigation.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/navigation/TransitionController.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/utils/spatialNavigation.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/panels/BentoCommandMatrix.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/PreviewCanvas.tsx",
+        "src/components/ui/GlassPanel.tsx",
+        "src/types/index.ts",
+        "src/types/sandbox.ts",
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/realistEcosystem.ts",
+        "src/utils/spatialNavigation.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/panels/ProjectWorkspace.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/PreviewCanvas.tsx",
+        "src/components/ui/StatusIndicator.tsx",
+        "src/utils/spatialNavigation.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/panels/QuickAccess.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/panels/RecentActivity.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/types/index.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/panels/SystemTelemetry.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/ui/StatusIndicator.tsx",
+        "src/types/sandbox.ts",
+        "src/utils/ingestionControlPlane.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/panels/ToolLibrary.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/PreviewCanvas.tsx",
+        "src/components/ui/StatusIndicator.tsx",
+        "src/utils/codexToolEngine.ts",
+        "src/utils/spatialNavigation.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/ui/GlassPanel.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/components/MercuryEdgeRipple.tsx",
+        "src/components/MercuryFrameGlow.tsx",
+        "src/hooks/useMercuryFrameGlow.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/ui/LiquidBackdrop.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/ui/MotionLayer.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [
+        "src/utils/spatialNavigation.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/components/ui/StatusIndicator.tsx",
+      "layer": "app_plane_ui_components",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/services/freeLlmClient.ts",
+      "layer": "app_plane_services_and_engine",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/services/nexusBridge.ts",
+      "layer": "app_plane_services_and_engine",
+      "directImports": [],
+      "substrateBindings": [
+        "an_nexus/cli.py",
+        "an_nexus/audit_log.py",
+        "an_nexus/gates.py",
+        "an_nexus/signing.py"
+      ],
+      "bindingMechanism": "fail_closed_cli_subprocess"
+    },
+    {
+      "id": "src/services/sentimentStore.ts",
+      "layer": "app_plane_services_and_engine",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/services/snapshotPipeline.ts",
+      "layer": "app_plane_services_and_engine",
+      "directImports": [
+        "src/services/vectorStore.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/services/templates.ts",
+      "layer": "app_plane_services_and_engine",
+      "directImports": [
+        "src/types/index.ts",
+        "src/utils/contractRegistry.ts",
+        "src/utils/sandboxEngine.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/services/vectorStore.ts",
+      "layer": "app_plane_services_and_engine",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/engine/recursiveEngine.ts",
+      "layer": "app_plane_services_and_engine",
+      "directImports": [
+        "src/adapters/vaultAdapters.ts",
+        "src/types/index.ts",
+        "src/utils/contractRegistry.ts",
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/onDeviceFs.ts",
+        "src/utils/securityCrypto.ts",
+        "src/utils/versionControl.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/hooks/useAssistantSentiment.ts",
+      "layer": "app_plane_services_and_engine",
+      "directImports": [
+        "src/services/sentimentStore.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/hooks/useMercuryFrameGlow.ts",
+      "layer": "app_plane_services_and_engine",
+      "directImports": [
+        "src/utils/mercuryAesthetics.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/hooks/usePWAInstall.ts",
+      "layer": "app_plane_services_and_engine",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/adapters/vaultAdapters.ts",
+      "layer": "app_plane_services_and_engine",
+      "directImports": [
+        "src/services/snapshotPipeline.ts",
+        "src/services/vectorStore.ts",
+        "src/types/index.ts",
+        "src/utils/contractRegistry.ts",
+        "src/utils/liquidChromeOs.ts",
+        "src/utils/securityCrypto.ts",
+        "src/utils/sovereignSubstrate.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/workers/captureWorker.ts",
+      "layer": "app_plane_services_and_engine",
+      "directImports": [
+        "src/services/snapshotPipeline.ts",
+        "src/services/vectorStore.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/artifactPreview.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/types/index.ts",
+        "src/utils/toolExecutor.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/clientEd25519Verifier.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/types/index.ts",
+        "src/types/sandbox.ts",
+        "src/utils/contractRegistry.ts",
+        "src/utils/sandboxEngine.ts",
+        "src/utils/securityCrypto.ts"
+      ],
+      "substrateBindings": [
+        "an_nexus/signing.py",
+        "an_nexus/contracts/pva_001.schema.json"
+      ],
+      "bindingMechanism": "ed25519_receipt_verification_parity"
+    },
+    {
+      "id": "src/utils/codeLinter.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/codexToolEngine.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/types/index.ts",
+        "src/utils/onDeviceFs.ts",
+        "src/utils/toolExecutor.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/contractRegistry.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/types/index.ts",
+        "src/utils/securityCrypto.ts"
+      ],
+      "substrateBindings": [
+        "an_nexus/jcs.py",
+        "an_nexus/contracts/an_evc_001.schema.json",
+        "an_nexus/contracts/pva_001.schema.json",
+        "an_nexus/contracts/liq_ledger_v1.schema.json"
+      ],
+      "bindingMechanism": "rfc8785_jcs_and_schema_parity"
+    },
+    {
+      "id": "src/utils/deploymentOrchestrator.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/types/index.ts",
+        "src/types/sandbox.ts",
+        "src/utils/contractRegistry.ts",
+        "src/utils/onDeviceFs.ts",
+        "src/utils/sandboxEngine.ts",
+        "src/utils/serverControlPlane.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/environmentVerifier.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/utils/testMetricsStore.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/ingestionControlPlane.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/types/index.ts",
+        "src/utils/contractRegistry.ts",
+        "src/utils/onDeviceFs.ts",
+        "src/utils/securityCrypto.ts",
+        "src/utils/versionControl.ts"
+      ],
+      "substrateBindings": [
+        "an_nexus/contracts/global_mode_001.schema.json",
+        "an_nexus/access_state.py",
+        "an_nexus/audit_log.py"
+      ],
+      "bindingMechanism": "global_mode_001_fencing_and_ledger_parity"
+    },
+    {
+      "id": "src/utils/inspireSearchRouter.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/intentPipeline.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/engine/recursiveEngine.ts",
+        "src/types/index.ts",
+        "src/utils/contractRegistry.ts",
+        "src/utils/onDeviceFs.ts",
+        "src/utils/securityCrypto.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/liquidArchitectureEngine.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/types/architecture.ts",
+        "src/utils/securityCrypto.ts"
+      ],
+      "substrateBindings": [
+        "an_nexus/contracts/ait_pip_001.schema.json",
+        "an_nexus/annex.py",
+        "an_nexus/gates.py"
+      ],
+      "bindingMechanism": "ait_pip_001_and_annex_parity"
+    },
+    {
+      "id": "src/utils/liquidChromeOs.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/types/index.ts",
+        "src/utils/contractRegistry.ts",
+        "src/utils/securityCrypto.ts",
+        "src/utils/sovereignSubstrate.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/masterSourcesCatalog.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/utils/contractRegistry.ts",
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/utils/playStoreAudit.ts",
+        "src/utils/securityCrypto.ts",
+        "src/utils/sovereignSubstrate.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/mercuryAesthetics.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/onDeviceFs.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/types/index.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/originNexusGovernance.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/playStoreAudit.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/realistEcosystem.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/sandboxEngine.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/types/index.ts",
+        "src/types/sandbox.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/securityCrypto.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/types/index.ts"
+      ],
+      "substrateBindings": [
+        "an_nexus/signing.py",
+        "an_nexus/digests.py",
+        "an_nexus/keystore.py"
+      ],
+      "bindingMechanism": "ed25519_and_sha256_primitive_parity"
+    },
+    {
+      "id": "src/utils/serverControlPlane.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/types/index.ts",
+        "src/utils/contractRegistry.ts",
+        "src/utils/ingestionControlPlane.ts",
+        "src/utils/onDeviceFs.ts",
+        "src/utils/securityCrypto.ts"
+      ],
+      "substrateBindings": [
+        "an_nexus/keystore.py",
+        "an_nexus/audit_log.py",
+        "an_nexus/signing.py",
+        "an_nexus/contracts/global_mode_001.schema.json"
+      ],
+      "bindingMechanism": "authoritative_pep_key_custody_and_audit_chain"
+    },
+    {
+      "id": "src/utils/serverOsDatabase.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/types/index.ts",
+        "src/utils/contractRegistry.ts",
+        "src/utils/liquidChromeOs.ts",
+        "src/utils/onDeviceFs.ts",
+        "src/utils/serverControlPlane.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/sovereignSubstrate.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/utils/securityCrypto.ts"
+      ],
+      "substrateBindings": [
+        "an_nexus/rule_s4.py",
+        "an_nexus/vdbe_authorizer.py",
+        "an_nexus/native/an_nexus_sqlite/src/lib.rs"
+      ],
+      "bindingMechanism": "rule_s4_ast_and_vdbe_parity"
+    },
+    {
+      "id": "src/utils/spatialNavigation.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/services/templates.ts",
+        "src/types/index.ts",
+        "src/utils/codexToolEngine.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/testMetricsStore.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/toolExecutor.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/types/index.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/versionControl.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [
+        "src/types/index.ts",
+        "src/utils/contractRegistry.ts",
+        "src/utils/securityCrypto.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "src/utils/voiceDictation.ts",
+      "layer": "app_plane_utils_and_verifiers",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "server.ts",
+      "layer": "policy_enforcement_point",
+      "directImports": [
+        "src/utils/contractRegistry.ts",
+        "src/utils/deploymentOrchestrator.ts",
+        "src/utils/liquidArchitectureEngine.ts",
+        "src/utils/originNexusGovernance.ts",
+        "src/utils/playStoreAudit.ts",
+        "src/utils/serverControlPlane.ts",
+        "src/utils/serverOsDatabase.ts",
+        "src/utils/sovereignSubstrate.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/__init__.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/db_migration.py",
+        "an_nexus/fts5_search.py",
+        "an_nexus/gates.py",
+        "an_nexus/jcs.py",
+        "an_nexus/rule_s4.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/access_state.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/assertions.py",
+        "an_nexus/digests.py",
+        "an_nexus/signing.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/annex.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/assertions.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/digests.py",
+        "an_nexus/keystore.py",
+        "an_nexus/manifest.py",
+        "an_nexus/signing.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/audit_log.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/assertions.py",
+        "an_nexus/digests.py",
+        "an_nexus/signing.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/cli.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/continuity.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/assertions.py",
+        "an_nexus/digests.py",
+        "an_nexus/signing.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/contracts/ait_pip_001.schema.json",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/contracts/an_evc_001.schema.json",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/contracts/global_mode_001.schema.json",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/contracts/liq_ledger_v1.schema.json",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/contracts/pva_001.schema.json",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/db_migration.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/demo.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/access_state.py",
+        "an_nexus/assertions.py",
+        "an_nexus/audit_log.py",
+        "an_nexus/continuity.py",
+        "an_nexus/digests.py",
+        "an_nexus/keystore.py",
+        "an_nexus/manifest.py",
+        "an_nexus/signing.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/digests.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/jcs.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/fts5_search.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/gates.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/jcs.py",
+        "an_nexus/rule_s4.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/jcs.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/keystore.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/manifest.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/digests.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/native/an_nexus_sqlite/src/lib.rs",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/native/an_nexus_sqlite/src/python.rs",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/rule_s4.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/signing.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/jcs.py",
+        "an_nexus/keystore.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/smoke.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "an_nexus/vdbe_authorizer.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "scripts/001_vault_fts_migration.sql",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "scripts/__init__.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "scripts/audit_append.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/audit_log.py",
+        "an_nexus/keystore.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "scripts/audit_verify.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/assertions.py",
+        "an_nexus/audit_log.py",
+        "an_nexus/keystore.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "scripts/continuity_summary.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/continuity.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "scripts/create_anchor.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/continuity.py",
+        "an_nexus/keystore.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "scripts/emit_manifest.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/digests.py",
+        "an_nexus/manifest.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "scripts/gen_key.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/keystore.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "scripts/issue_access.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/access_state.py",
+        "an_nexus/keystore.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "scripts/preflight.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/assertions.py",
+        "an_nexus/manifest.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "scripts/run_security_gates.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "scripts/transfer_access.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/access_state.py",
+        "an_nexus/assertions.py",
+        "an_nexus/keystore.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "scripts/verify-environment.ts",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "src/utils/environmentVerifier.ts"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "scripts/verify_annex_a.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/annex.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    },
+    {
+      "id": "scripts/verify_continuity.py",
+      "layer": "immutable_substrate_core",
+      "directImports": [
+        "an_nexus/assertions.py",
+        "an_nexus/continuity.py",
+        "an_nexus/keystore.py"
+      ],
+      "substrateBindings": [],
+      "bindingMechanism": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/ArchitectureView.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/ChatStream.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/CodeEditor.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/ContractHandoffTab.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/DeployModal.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/EnterpriseMcpModal.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/FileExplorerTab.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/Header.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/IngressShieldModal.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/InteractiveTerminal.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/KineticMonolithView.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/ModelAllowlistModal.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/OriginNexusTab.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/PWAInstallButton.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/PlayStoreAuditView.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/PreviewCanvas.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/PublishTab.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/RealistSuiteModal.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/SandboxMetricsView.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/ScriptsBackupsTab.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/SecurityModal.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/SettingsModal.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/Sidebar.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/SourceInventoryModal.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/TestingTab.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/TutorialTab.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/VersionControlDrawer.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/WayopenManifestDrawer.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/core/SpatialNavigation.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/core/SystemStatus.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/navigation/NavigationDock.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/components/ui/LiquidBackdrop.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/engine/recursiveEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/hooks/useAssistantSentiment.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/services/snapshotPipeline.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/services/templates.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/services/vectorStore.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/types/sandbox.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/utils/artifactPreview.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/utils/clientEd25519Verifier.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/utils/codexToolEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/utils/ingestionControlPlane.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/utils/mercuryAesthetics.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/utils/onDeviceFs.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/utils/realistEcosystem.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/utils/sandboxEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/utils/spatialNavigation.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/utils/toolExecutor.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/App.tsx",
+      "to": "src/utils/versionControl.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ArchitectureView.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ArchitectureView.tsx",
+      "to": "src/utils/ingestionControlPlane.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ArchitectureView.tsx",
+      "to": "src/utils/liquidChromeOs.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ArchitectureView.tsx",
+      "to": "src/utils/sovereignSubstrate.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ArtifactConsoleDrawer.tsx",
+      "to": "src/utils/artifactPreview.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ChatStream.tsx",
+      "to": "src/components/CodeBlock.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ChatStream.tsx",
+      "to": "src/components/InspireCommandDrawer.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ChatStream.tsx",
+      "to": "src/components/MercuryEdgeRipple.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ChatStream.tsx",
+      "to": "src/components/MercuryFrameGlow.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ChatStream.tsx",
+      "to": "src/components/MercurySphere.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ChatStream.tsx",
+      "to": "src/components/MercuryTooltip.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ChatStream.tsx",
+      "to": "src/components/ToolCallCard.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ChatStream.tsx",
+      "to": "src/hooks/useMercuryFrameGlow.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ChatStream.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ChatStream.tsx",
+      "to": "src/utils/inspireSearchRouter.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ChatStream.tsx",
+      "to": "src/utils/toolExecutor.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ChatStream.tsx",
+      "to": "src/utils/voiceDictation.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/CodeEditor.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/CodeEditor.tsx",
+      "to": "src/utils/codeLinter.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/CommandHUD.tsx",
+      "to": "src/services/nexusBridge.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ContractHandoffTab.tsx",
+      "to": "src/utils/contractRegistry.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/DeployModal.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/DeployModal.tsx",
+      "to": "src/types/sandbox.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/DeployModal.tsx",
+      "to": "src/utils/clientEd25519Verifier.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/DeployModal.tsx",
+      "to": "src/utils/ingestionControlPlane.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/EnterpriseMcpModal.tsx",
+      "to": "src/types/architecture.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/EnterpriseMcpModal.tsx",
+      "to": "src/utils/liquidArchitectureEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/FileExplorerTab.tsx",
+      "to": "src/components/CoalitionHandshakeModal.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/FileExplorerTab.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/FileExplorerTab.tsx",
+      "to": "src/utils/ingestionControlPlane.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/FileExplorerTab.tsx",
+      "to": "src/utils/onDeviceFs.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/Header.tsx",
+      "to": "src/components/MercuryEdgeRipple.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/Header.tsx",
+      "to": "src/components/MercuryFrameGlow.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/Header.tsx",
+      "to": "src/components/MercurySphere.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/Header.tsx",
+      "to": "src/components/MercuryTooltip.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/Header.tsx",
+      "to": "src/components/PWAInstallButton.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/Header.tsx",
+      "to": "src/hooks/useMercuryFrameGlow.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/Header.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/IngressShieldModal.tsx",
+      "to": "src/types/architecture.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/IngressShieldModal.tsx",
+      "to": "src/utils/liquidArchitectureEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/InspireCommandDrawer.tsx",
+      "to": "src/utils/inspireSearchRouter.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/InteractiveTerminal.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/InteractiveTerminal.tsx",
+      "to": "src/types/sandbox.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/InteractiveTerminal.tsx",
+      "to": "src/utils/sandboxEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/IsolatedArtifactFrame.tsx",
+      "to": "src/utils/artifactPreview.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/KineticMonolithView.tsx",
+      "to": "src/types/architecture.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/KineticMonolithView.tsx",
+      "to": "src/utils/liquidArchitectureEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/MercurySphere.tsx",
+      "to": "src/assets/images/liquidos_one_logo_1795968114855.jpg",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ModelAllowlistModal.tsx",
+      "to": "src/types/architecture.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ModelAllowlistModal.tsx",
+      "to": "src/utils/liquidArchitectureEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/OriginNexusTab.tsx",
+      "to": "src/utils/originNexusGovernance.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/PWAInstallButton.tsx",
+      "to": "src/hooks/usePWAInstall.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/PlayStoreAuditView.tsx",
+      "to": "src/utils/playStoreAudit.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/PreviewCanvas.tsx",
+      "to": "src/components/ArtifactConsoleDrawer.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/PreviewCanvas.tsx",
+      "to": "src/components/IsolatedArtifactFrame.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/PreviewCanvas.tsx",
+      "to": "src/components/MercuryEdgeRipple.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/PreviewCanvas.tsx",
+      "to": "src/components/MercuryFrameGlow.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/PreviewCanvas.tsx",
+      "to": "src/components/MercuryTooltip.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/PreviewCanvas.tsx",
+      "to": "src/hooks/useMercuryFrameGlow.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/PreviewCanvas.tsx",
+      "to": "src/services/vectorStore.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/PreviewCanvas.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/PreviewCanvas.tsx",
+      "to": "src/utils/artifactPreview.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/PreviewCanvas.tsx",
+      "to": "src/workers/captureWorker.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/PublishTab.tsx",
+      "to": "src/components/PlayStoreAuditView.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/PublishTab.tsx",
+      "to": "src/types/sandbox.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/PublishTab.tsx",
+      "to": "src/utils/ingestionControlPlane.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/RealistSuiteModal.tsx",
+      "to": "src/utils/realistEcosystem.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/SandboxMetricsView.tsx",
+      "to": "src/types/sandbox.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ScriptsBackupsTab.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ScriptsBackupsTab.tsx",
+      "to": "src/types/sandbox.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/SecurityModal.tsx",
+      "to": "src/utils/securityCrypto.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/SettingsModal.tsx",
+      "to": "src/components/MercuryEdgeRipple.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/SettingsModal.tsx",
+      "to": "src/components/MercuryFrameGlow.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/SettingsModal.tsx",
+      "to": "src/components/MercurySphere.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/SettingsModal.tsx",
+      "to": "src/hooks/useMercuryFrameGlow.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/SettingsModal.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/SettingsModal.tsx",
+      "to": "src/utils/mercuryAesthetics.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/Sidebar.tsx",
+      "to": "src/components/MercuryEdgeRipple.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/Sidebar.tsx",
+      "to": "src/components/MercuryFrameGlow.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/Sidebar.tsx",
+      "to": "src/components/MercurySphere.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/Sidebar.tsx",
+      "to": "src/components/MercuryTooltip.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/Sidebar.tsx",
+      "to": "src/components/PreviewCanvas.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/Sidebar.tsx",
+      "to": "src/hooks/useMercuryFrameGlow.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/Sidebar.tsx",
+      "to": "src/services/templates.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/SourceInventoryModal.tsx",
+      "to": "src/types/architecture.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/SourceInventoryModal.tsx",
+      "to": "src/utils/liquidArchitectureEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/SourceInventoryModal.tsx",
+      "to": "src/utils/masterSourcesCatalog.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/TestTrendAnalytics.tsx",
+      "to": "src/utils/testMetricsStore.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/TestingTab.tsx",
+      "to": "src/components/TestTrendAnalytics.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/TestingTab.tsx",
+      "to": "src/utils/testMetricsStore.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ToolCallCard.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/TutorialTab.tsx",
+      "to": "src/components/PreviewCanvas.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/VersionControlDrawer.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/VersionControlDrawer.tsx",
+      "to": "src/utils/versionControl.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/WayopenManifestDrawer.tsx",
+      "to": "src/types/architecture.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/WayopenManifestDrawer.tsx",
+      "to": "src/utils/liquidArchitectureEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/CentralAI.tsx",
+      "to": "src/components/MercurySphere.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/CentralAI.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/CentralAI.tsx",
+      "to": "src/utils/spatialNavigation.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/CommandConsole.tsx",
+      "to": "src/components/ToolCallCard.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/CommandConsole.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/CommandConsole.tsx",
+      "to": "src/types/sandbox.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/CommandConsole.tsx",
+      "to": "src/utils/sandboxEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/CommandConsole.tsx",
+      "to": "src/utils/toolExecutor.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/DirectionalPanel.tsx",
+      "to": "src/components/ui/GlassPanel.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/DirectionalPanel.tsx",
+      "to": "src/components/ui/MotionLayer.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/DirectionalPanel.tsx",
+      "to": "src/utils/spatialNavigation.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SpatialNavigation.tsx",
+      "to": "src/components/PreviewCanvas.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SpatialNavigation.tsx",
+      "to": "src/components/core/CentralAI.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SpatialNavigation.tsx",
+      "to": "src/components/core/CommandConsole.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SpatialNavigation.tsx",
+      "to": "src/components/core/DirectionalPanel.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SpatialNavigation.tsx",
+      "to": "src/components/navigation/TransitionController.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SpatialNavigation.tsx",
+      "to": "src/components/panels/BentoCommandMatrix.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SpatialNavigation.tsx",
+      "to": "src/components/panels/ProjectWorkspace.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SpatialNavigation.tsx",
+      "to": "src/components/panels/SystemTelemetry.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SpatialNavigation.tsx",
+      "to": "src/components/panels/ToolLibrary.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SpatialNavigation.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SpatialNavigation.tsx",
+      "to": "src/types/sandbox.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SpatialNavigation.tsx",
+      "to": "src/utils/ingestionControlPlane.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SpatialNavigation.tsx",
+      "to": "src/utils/realistEcosystem.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SpatialNavigation.tsx",
+      "to": "src/utils/spatialNavigation.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SystemStatus.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SystemStatus.tsx",
+      "to": "src/utils/ingestionControlPlane.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/core/SystemStatus.tsx",
+      "to": "src/utils/spatialNavigation.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/navigation/NavigationDock.tsx",
+      "to": "src/utils/spatialNavigation.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/navigation/TransitionController.tsx",
+      "to": "src/utils/spatialNavigation.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/BentoCommandMatrix.tsx",
+      "to": "src/components/PreviewCanvas.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/BentoCommandMatrix.tsx",
+      "to": "src/components/ui/GlassPanel.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/BentoCommandMatrix.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/BentoCommandMatrix.tsx",
+      "to": "src/types/sandbox.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/BentoCommandMatrix.tsx",
+      "to": "src/utils/ingestionControlPlane.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/BentoCommandMatrix.tsx",
+      "to": "src/utils/realistEcosystem.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/BentoCommandMatrix.tsx",
+      "to": "src/utils/spatialNavigation.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/ProjectWorkspace.tsx",
+      "to": "src/components/PreviewCanvas.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/ProjectWorkspace.tsx",
+      "to": "src/components/ui/StatusIndicator.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/ProjectWorkspace.tsx",
+      "to": "src/utils/spatialNavigation.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/RecentActivity.tsx",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/SystemTelemetry.tsx",
+      "to": "src/components/ui/StatusIndicator.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/SystemTelemetry.tsx",
+      "to": "src/types/sandbox.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/SystemTelemetry.tsx",
+      "to": "src/utils/ingestionControlPlane.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/ToolLibrary.tsx",
+      "to": "src/components/PreviewCanvas.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/ToolLibrary.tsx",
+      "to": "src/components/ui/StatusIndicator.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/ToolLibrary.tsx",
+      "to": "src/utils/codexToolEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/panels/ToolLibrary.tsx",
+      "to": "src/utils/spatialNavigation.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ui/GlassPanel.tsx",
+      "to": "src/components/MercuryEdgeRipple.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ui/GlassPanel.tsx",
+      "to": "src/components/MercuryFrameGlow.tsx",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ui/GlassPanel.tsx",
+      "to": "src/hooks/useMercuryFrameGlow.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/components/ui/MotionLayer.tsx",
+      "to": "src/utils/spatialNavigation.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/services/nexusBridge.ts",
+      "to": "an_nexus/cli.py",
+      "type": "fail_closed_cli_subprocess"
+    },
+    {
+      "from": "src/services/nexusBridge.ts",
+      "to": "an_nexus/audit_log.py",
+      "type": "fail_closed_cli_subprocess"
+    },
+    {
+      "from": "src/services/nexusBridge.ts",
+      "to": "an_nexus/gates.py",
+      "type": "fail_closed_cli_subprocess"
+    },
+    {
+      "from": "src/services/nexusBridge.ts",
+      "to": "an_nexus/signing.py",
+      "type": "fail_closed_cli_subprocess"
+    },
+    {
+      "from": "src/services/snapshotPipeline.ts",
+      "to": "src/services/vectorStore.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/services/templates.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/services/templates.ts",
+      "to": "src/utils/contractRegistry.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/services/templates.ts",
+      "to": "src/utils/sandboxEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/engine/recursiveEngine.ts",
+      "to": "src/adapters/vaultAdapters.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/engine/recursiveEngine.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/engine/recursiveEngine.ts",
+      "to": "src/utils/contractRegistry.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/engine/recursiveEngine.ts",
+      "to": "src/utils/ingestionControlPlane.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/engine/recursiveEngine.ts",
+      "to": "src/utils/onDeviceFs.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/engine/recursiveEngine.ts",
+      "to": "src/utils/securityCrypto.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/engine/recursiveEngine.ts",
+      "to": "src/utils/versionControl.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/hooks/useAssistantSentiment.ts",
+      "to": "src/services/sentimentStore.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/hooks/useMercuryFrameGlow.ts",
+      "to": "src/utils/mercuryAesthetics.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/adapters/vaultAdapters.ts",
+      "to": "src/services/snapshotPipeline.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/adapters/vaultAdapters.ts",
+      "to": "src/services/vectorStore.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/adapters/vaultAdapters.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/adapters/vaultAdapters.ts",
+      "to": "src/utils/contractRegistry.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/adapters/vaultAdapters.ts",
+      "to": "src/utils/liquidChromeOs.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/adapters/vaultAdapters.ts",
+      "to": "src/utils/securityCrypto.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/adapters/vaultAdapters.ts",
+      "to": "src/utils/sovereignSubstrate.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/workers/captureWorker.ts",
+      "to": "src/services/snapshotPipeline.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/workers/captureWorker.ts",
+      "to": "src/services/vectorStore.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/artifactPreview.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/artifactPreview.ts",
+      "to": "src/utils/toolExecutor.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/clientEd25519Verifier.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/clientEd25519Verifier.ts",
+      "to": "src/types/sandbox.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/clientEd25519Verifier.ts",
+      "to": "src/utils/contractRegistry.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/clientEd25519Verifier.ts",
+      "to": "src/utils/sandboxEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/clientEd25519Verifier.ts",
+      "to": "src/utils/securityCrypto.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/clientEd25519Verifier.ts",
+      "to": "an_nexus/signing.py",
+      "type": "ed25519_receipt_verification_parity"
+    },
+    {
+      "from": "src/utils/clientEd25519Verifier.ts",
+      "to": "an_nexus/contracts/pva_001.schema.json",
+      "type": "ed25519_receipt_verification_parity"
+    },
+    {
+      "from": "src/utils/codexToolEngine.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/codexToolEngine.ts",
+      "to": "src/utils/onDeviceFs.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/codexToolEngine.ts",
+      "to": "src/utils/toolExecutor.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/contractRegistry.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/contractRegistry.ts",
+      "to": "src/utils/securityCrypto.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/contractRegistry.ts",
+      "to": "an_nexus/jcs.py",
+      "type": "rfc8785_jcs_and_schema_parity"
+    },
+    {
+      "from": "src/utils/contractRegistry.ts",
+      "to": "an_nexus/contracts/an_evc_001.schema.json",
+      "type": "rfc8785_jcs_and_schema_parity"
+    },
+    {
+      "from": "src/utils/contractRegistry.ts",
+      "to": "an_nexus/contracts/pva_001.schema.json",
+      "type": "rfc8785_jcs_and_schema_parity"
+    },
+    {
+      "from": "src/utils/contractRegistry.ts",
+      "to": "an_nexus/contracts/liq_ledger_v1.schema.json",
+      "type": "rfc8785_jcs_and_schema_parity"
+    },
+    {
+      "from": "src/utils/deploymentOrchestrator.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/deploymentOrchestrator.ts",
+      "to": "src/types/sandbox.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/deploymentOrchestrator.ts",
+      "to": "src/utils/contractRegistry.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/deploymentOrchestrator.ts",
+      "to": "src/utils/onDeviceFs.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/deploymentOrchestrator.ts",
+      "to": "src/utils/sandboxEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/deploymentOrchestrator.ts",
+      "to": "src/utils/serverControlPlane.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/environmentVerifier.ts",
+      "to": "src/utils/testMetricsStore.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/ingestionControlPlane.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/ingestionControlPlane.ts",
+      "to": "src/utils/contractRegistry.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/ingestionControlPlane.ts",
+      "to": "src/utils/onDeviceFs.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/ingestionControlPlane.ts",
+      "to": "src/utils/securityCrypto.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/ingestionControlPlane.ts",
+      "to": "src/utils/versionControl.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/ingestionControlPlane.ts",
+      "to": "an_nexus/contracts/global_mode_001.schema.json",
+      "type": "global_mode_001_fencing_and_ledger_parity"
+    },
+    {
+      "from": "src/utils/ingestionControlPlane.ts",
+      "to": "an_nexus/access_state.py",
+      "type": "global_mode_001_fencing_and_ledger_parity"
+    },
+    {
+      "from": "src/utils/ingestionControlPlane.ts",
+      "to": "an_nexus/audit_log.py",
+      "type": "global_mode_001_fencing_and_ledger_parity"
+    },
+    {
+      "from": "src/utils/intentPipeline.ts",
+      "to": "src/engine/recursiveEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/intentPipeline.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/intentPipeline.ts",
+      "to": "src/utils/contractRegistry.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/intentPipeline.ts",
+      "to": "src/utils/onDeviceFs.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/intentPipeline.ts",
+      "to": "src/utils/securityCrypto.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/liquidArchitectureEngine.ts",
+      "to": "src/types/architecture.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/liquidArchitectureEngine.ts",
+      "to": "src/utils/securityCrypto.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/liquidArchitectureEngine.ts",
+      "to": "an_nexus/contracts/ait_pip_001.schema.json",
+      "type": "ait_pip_001_and_annex_parity"
+    },
+    {
+      "from": "src/utils/liquidArchitectureEngine.ts",
+      "to": "an_nexus/annex.py",
+      "type": "ait_pip_001_and_annex_parity"
+    },
+    {
+      "from": "src/utils/liquidArchitectureEngine.ts",
+      "to": "an_nexus/gates.py",
+      "type": "ait_pip_001_and_annex_parity"
+    },
+    {
+      "from": "src/utils/liquidChromeOs.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/liquidChromeOs.ts",
+      "to": "src/utils/contractRegistry.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/liquidChromeOs.ts",
+      "to": "src/utils/securityCrypto.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/liquidChromeOs.ts",
+      "to": "src/utils/sovereignSubstrate.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/masterSourcesCatalog.ts",
+      "to": "src/utils/contractRegistry.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/masterSourcesCatalog.ts",
+      "to": "src/utils/liquidArchitectureEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/masterSourcesCatalog.ts",
+      "to": "src/utils/playStoreAudit.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/masterSourcesCatalog.ts",
+      "to": "src/utils/securityCrypto.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/masterSourcesCatalog.ts",
+      "to": "src/utils/sovereignSubstrate.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/onDeviceFs.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/sandboxEngine.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/sandboxEngine.ts",
+      "to": "src/types/sandbox.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/securityCrypto.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/securityCrypto.ts",
+      "to": "an_nexus/signing.py",
+      "type": "ed25519_and_sha256_primitive_parity"
+    },
+    {
+      "from": "src/utils/securityCrypto.ts",
+      "to": "an_nexus/digests.py",
+      "type": "ed25519_and_sha256_primitive_parity"
+    },
+    {
+      "from": "src/utils/securityCrypto.ts",
+      "to": "an_nexus/keystore.py",
+      "type": "ed25519_and_sha256_primitive_parity"
+    },
+    {
+      "from": "src/utils/serverControlPlane.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/serverControlPlane.ts",
+      "to": "src/utils/contractRegistry.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/serverControlPlane.ts",
+      "to": "src/utils/ingestionControlPlane.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/serverControlPlane.ts",
+      "to": "src/utils/onDeviceFs.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/serverControlPlane.ts",
+      "to": "src/utils/securityCrypto.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/serverControlPlane.ts",
+      "to": "an_nexus/keystore.py",
+      "type": "authoritative_pep_key_custody_and_audit_chain"
+    },
+    {
+      "from": "src/utils/serverControlPlane.ts",
+      "to": "an_nexus/audit_log.py",
+      "type": "authoritative_pep_key_custody_and_audit_chain"
+    },
+    {
+      "from": "src/utils/serverControlPlane.ts",
+      "to": "an_nexus/signing.py",
+      "type": "authoritative_pep_key_custody_and_audit_chain"
+    },
+    {
+      "from": "src/utils/serverControlPlane.ts",
+      "to": "an_nexus/contracts/global_mode_001.schema.json",
+      "type": "authoritative_pep_key_custody_and_audit_chain"
+    },
+    {
+      "from": "src/utils/serverOsDatabase.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/serverOsDatabase.ts",
+      "to": "src/utils/contractRegistry.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/serverOsDatabase.ts",
+      "to": "src/utils/liquidChromeOs.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/serverOsDatabase.ts",
+      "to": "src/utils/onDeviceFs.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/serverOsDatabase.ts",
+      "to": "src/utils/serverControlPlane.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/sovereignSubstrate.ts",
+      "to": "src/utils/securityCrypto.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/sovereignSubstrate.ts",
+      "to": "an_nexus/rule_s4.py",
+      "type": "rule_s4_ast_and_vdbe_parity"
+    },
+    {
+      "from": "src/utils/sovereignSubstrate.ts",
+      "to": "an_nexus/vdbe_authorizer.py",
+      "type": "rule_s4_ast_and_vdbe_parity"
+    },
+    {
+      "from": "src/utils/sovereignSubstrate.ts",
+      "to": "an_nexus/native/an_nexus_sqlite/src/lib.rs",
+      "type": "rule_s4_ast_and_vdbe_parity"
+    },
+    {
+      "from": "src/utils/spatialNavigation.ts",
+      "to": "src/services/templates.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/spatialNavigation.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/spatialNavigation.ts",
+      "to": "src/utils/codexToolEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/toolExecutor.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/versionControl.ts",
+      "to": "src/types/index.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/versionControl.ts",
+      "to": "src/utils/contractRegistry.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "src/utils/versionControl.ts",
+      "to": "src/utils/securityCrypto.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "server.ts",
+      "to": "src/utils/contractRegistry.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "server.ts",
+      "to": "src/utils/deploymentOrchestrator.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "server.ts",
+      "to": "src/utils/liquidArchitectureEngine.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "server.ts",
+      "to": "src/utils/originNexusGovernance.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "server.ts",
+      "to": "src/utils/playStoreAudit.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "server.ts",
+      "to": "src/utils/serverControlPlane.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "server.ts",
+      "to": "src/utils/serverOsDatabase.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "server.ts",
+      "to": "src/utils/sovereignSubstrate.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/__init__.py",
+      "to": "an_nexus/db_migration.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/__init__.py",
+      "to": "an_nexus/fts5_search.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/__init__.py",
+      "to": "an_nexus/gates.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/__init__.py",
+      "to": "an_nexus/jcs.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/__init__.py",
+      "to": "an_nexus/rule_s4.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/access_state.py",
+      "to": "an_nexus/assertions.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/access_state.py",
+      "to": "an_nexus/digests.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/access_state.py",
+      "to": "an_nexus/signing.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/assertions.py",
+      "to": "an_nexus/digests.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/assertions.py",
+      "to": "an_nexus/keystore.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/assertions.py",
+      "to": "an_nexus/manifest.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/assertions.py",
+      "to": "an_nexus/signing.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/audit_log.py",
+      "to": "an_nexus/assertions.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/audit_log.py",
+      "to": "an_nexus/digests.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/audit_log.py",
+      "to": "an_nexus/signing.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/continuity.py",
+      "to": "an_nexus/assertions.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/continuity.py",
+      "to": "an_nexus/digests.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/continuity.py",
+      "to": "an_nexus/signing.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/demo.py",
+      "to": "an_nexus/access_state.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/demo.py",
+      "to": "an_nexus/assertions.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/demo.py",
+      "to": "an_nexus/audit_log.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/demo.py",
+      "to": "an_nexus/continuity.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/demo.py",
+      "to": "an_nexus/digests.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/demo.py",
+      "to": "an_nexus/keystore.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/demo.py",
+      "to": "an_nexus/manifest.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/demo.py",
+      "to": "an_nexus/signing.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/digests.py",
+      "to": "an_nexus/jcs.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/gates.py",
+      "to": "an_nexus/jcs.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/gates.py",
+      "to": "an_nexus/rule_s4.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/manifest.py",
+      "to": "an_nexus/digests.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/signing.py",
+      "to": "an_nexus/jcs.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "an_nexus/signing.py",
+      "to": "an_nexus/keystore.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/audit_append.py",
+      "to": "an_nexus/audit_log.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/audit_append.py",
+      "to": "an_nexus/keystore.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/audit_verify.py",
+      "to": "an_nexus/assertions.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/audit_verify.py",
+      "to": "an_nexus/audit_log.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/audit_verify.py",
+      "to": "an_nexus/keystore.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/continuity_summary.py",
+      "to": "an_nexus/continuity.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/create_anchor.py",
+      "to": "an_nexus/continuity.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/create_anchor.py",
+      "to": "an_nexus/keystore.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/emit_manifest.py",
+      "to": "an_nexus/digests.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/emit_manifest.py",
+      "to": "an_nexus/manifest.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/gen_key.py",
+      "to": "an_nexus/keystore.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/issue_access.py",
+      "to": "an_nexus/access_state.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/issue_access.py",
+      "to": "an_nexus/keystore.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/preflight.py",
+      "to": "an_nexus/assertions.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/preflight.py",
+      "to": "an_nexus/manifest.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/transfer_access.py",
+      "to": "an_nexus/access_state.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/transfer_access.py",
+      "to": "an_nexus/assertions.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/transfer_access.py",
+      "to": "an_nexus/keystore.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/verify-environment.ts",
+      "to": "src/utils/environmentVerifier.ts",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/verify_annex_a.py",
+      "to": "an_nexus/annex.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/verify_continuity.py",
+      "to": "an_nexus/assertions.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/verify_continuity.py",
+      "to": "an_nexus/continuity.py",
+      "type": "static_or_lazy_import"
+    },
+    {
+      "from": "scripts/verify_continuity.py",
+      "to": "an_nexus/keystore.py",
+      "type": "static_or_lazy_import"
+    }
+  ]
+}

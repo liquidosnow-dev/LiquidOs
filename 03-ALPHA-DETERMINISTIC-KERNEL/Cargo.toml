@@ -1,0 +1,17 @@
+[package]
+name = "alpha-deterministic-kernel"
+version = "0.1.0"
+edition = "2021"
+description = "Tier 03 Alpha Deterministic Kernel for LiquidOS ONE: loopback IPC (127.0.0.1:17373), bounded 16MB framing, 64-byte aligned SPSC ring buffer, SO_PEERCRED identity, and hash-chained audit ledger"
+license = "Apache-2.0"
+
+[lib]
+name = "alpha_deterministic_kernel"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.40", features = ["full"] }
+tracing = "0.1"
+sha2 = "0.10"

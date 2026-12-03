@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import {
   ChevronUp,
   ChevronDown,
@@ -29,7 +29,9 @@ import { CommandConsole } from './CommandConsole';
 import { SystemTelemetry } from '../panels/SystemTelemetry';
 import { ProjectWorkspace } from '../panels/ProjectWorkspace';
 import { ToolLibrary } from '../panels/ToolLibrary';
-import { BentoCommandMatrix } from '../panels/BentoCommandMatrix';
+const BentoCommandMatrix = lazy(() =>
+  import('../panels/BentoCommandMatrix').then((m) => ({ default: m.BentoCommandMatrix }))
+);
 import type { EcosystemPillarId } from '../../utils/realistEcosystem';
 
 interface SpatialNavigationProps {
@@ -257,29 +259,31 @@ export const SpatialNavigation: React.FC<SpatialNavigationProps> = ({
           ))}
         </div>
 
-        <BentoCommandMatrix
-          selectedModel={selectedModel}
-          availableModels={availableModels}
-          selectedPersona={selectedPersona}
-          onSelectPersona={onSelectPersona}
-          isProcessing={isLoading}
-          autonomousMode={autonomousMode}
-          onToggleAutonomousMode={onToggleAutonomousMode}
-          autonomousStatus={autonomousStatus}
-          controlPlaneState={controlPlaneState}
-          specs={specs}
-          watchTestStatus={watchTestStatus}
-          project={project}
-          auditLedger={auditLedger}
-          messages={messages}
-          onNavigate={navigate}
-          onOpenWorkbench={onOpenWorkbench}
-          onOpenSecurity={onOpenSecurity}
-          onOpenModelAllowlist={onOpenModelAllowlist}
-          onOpenRealistSuite={onOpenRealistSuite}
-          onSendConsolePrompt={handlePromptLaunch}
-          onFocusConsole={onBumpConsoleFocus}
-        />
+        <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Command Matrix...</div>}>
+          <BentoCommandMatrix
+            selectedModel={selectedModel}
+            availableModels={availableModels}
+            selectedPersona={selectedPersona}
+            onSelectPersona={onSelectPersona}
+            isProcessing={isLoading}
+            autonomousMode={autonomousMode}
+            onToggleAutonomousMode={onToggleAutonomousMode}
+            autonomousStatus={autonomousStatus}
+            controlPlaneState={controlPlaneState}
+            specs={specs}
+            watchTestStatus={watchTestStatus}
+            project={project}
+            auditLedger={auditLedger}
+            messages={messages}
+            onNavigate={navigate}
+            onOpenWorkbench={onOpenWorkbench}
+            onOpenSecurity={onOpenSecurity}
+            onOpenModelAllowlist={onOpenModelAllowlist}
+            onOpenRealistSuite={onOpenRealistSuite}
+            onSendConsolePrompt={handlePromptLaunch}
+            onFocusConsole={onBumpConsoleFocus}
+          />
+        </Suspense>
       </div>
 
       {/* 4 Persistent Directional Panels moving smoothly around the Fixed CentralAI */}

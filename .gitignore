@@ -23,5 +23,9 @@ dist-ssr
 *.sln
 *.sw?
 
-# Local signing custody. Generated on first boot (mode 0600). Never commit.
-.control-plane-state/signing-key.json
+# Local signing custody & AI Studio runtime state/config. Never commit.
+.control-plane-state/
+firebase-applet-config.json
+firebase-blueprint.json
+firestore.rules
+*.local

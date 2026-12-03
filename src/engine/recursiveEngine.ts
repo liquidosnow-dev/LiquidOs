@@ -35,6 +35,33 @@ import {
 import { inferLanguageFromPath, validateIngestPath } from '../utils/onDeviceFs';
 import { sha256Hex } from '../utils/securityCrypto';
 import { createCommit, rollbackToCommit } from '../utils/versionControl';
+import {
+  DelegationExecutionMetrics,
+  DelegationExecutionReport,
+  DelegationScheduleError,
+  ParallelDelegationOptions,
+  SPECIALIST_PROFILES,
+  SpecialistRole,
+  executeDelegatedWaves,
+  inferSpecialistRole,
+  inferTargetPaths,
+  planDelegationWaves,
+} from './taskDelegator';
+
+export {
+  DelegationScheduleError,
+  SPECIALIST_PROFILES,
+  executeDelegatedWaves,
+  inferSpecialistRole,
+  inferTargetPaths,
+  planDelegationWaves,
+};
+export type {
+  DelegationExecutionMetrics,
+  DelegationExecutionReport,
+  ParallelDelegationOptions,
+  SpecialistRole,
+};
 
 export type AutonomousTaskStatus =
   | 'pending'
@@ -48,6 +75,12 @@ export interface AutonomousTask {
   title: string;
   description: string;
   targetPaths?: string[];
+  role?: SpecialistRole;
+  dependsOn?: string[];
+  priority?: number;
+  workerSlot?: number;
+  waveIndex?: number;
+  durationMs?: number;
   status: AutonomousTaskStatus;
   iteration?: number;
   summary?: string;
@@ -126,6 +159,7 @@ export interface LoopIterationTrace {
   rolledBack: boolean;
   toolCalls: ToolCall[];
   durationMs: number;
+  delegationReport?: DelegationExecutionReport;
 }
 
 export interface RecursiveLoopResult {
@@ -143,6 +177,7 @@ export interface RecursiveLoopResult {
   toolCalls: ToolCall[];
   aborted: boolean;
   reason?: string;
+  delegationMetrics?: DelegationExecutionMetrics;
 }
 
 export interface RecursiveLoopProgressEvent {
@@ -159,6 +194,9 @@ export interface RecursiveLoopProgressEvent {
   iteration: number;
   message: string;
   task?: AutonomousTask;
+  waveIndex?: number;
+  workerSlot?: number;
+  parallelCount?: number;
 }
 
 export interface RecursiveEngineOptions {
@@ -173,6 +211,7 @@ export interface RecursiveEngineOptions {
   getAuthHeaders?: () => Promise<Record<string, string>> | Record<string, string>;
   auditLedger?: AuditLedgerEntry[];
   signal?: AbortSignal;
+  delegation?: ParallelDelegationOptions;
 
   /**
    * Optional custom task planner invoked if initialTasks is empty or to discover follow-up tasks.
@@ -196,6 +235,16 @@ export interface RecursiveEngineOptions {
     project: Project;
     vault: VaultReadSnapshot;
     signal?: AbortSignal;
+    workerSlot?: number;
+    waveIndex?: number;
+    role?: SpecialistRole;
+    specialistDirective?: string;
+    upstreamSummaries?: Array<{
+      taskId: string;
+      title: string;
+      role: SpecialistRole;
+      summary: string;
+    }>;
   }) => Promise<{
     summary: string;
     modifications: FileModification[];
@@ -532,6 +581,9 @@ export class RecursiveEngine {
       title: t.title,
       description: t.description,
       targetPaths: t.targetPaths,
+      role: t.role,
+      dependsOn: t.dependsOn,
+      priority: t.priority,
       status: t.status || 'pending',
       iteration: t.iteration,
       summary: t.summary,
@@ -711,6 +763,9 @@ export class RecursiveEngine {
             title: p.title,
             description: p.description,
             targetPaths: p.targetPaths,
+            role: p.role,
+            dependsOn: p.dependsOn,
+            priority: p.priority,
             status: 'pending',
           });
         }
@@ -737,114 +792,203 @@ export class RecursiveEngine {
       );
       currentProject = checkpointProject;
 
-      // Step 3: Execute all currently pending tasks in this iteration
-      const executedThisIter: AutonomousTask[] = [];
-      const aggregatedMods = new Map<string, FileModification>();
-      const followUps: AutonomousTask[] = [];
+      // Step 3: Delegate pending tasks across DAG + disjoint-write-set parallel waves
+      const pendingById = new Map<string, AutonomousTask>(
+        pendingTasks.map((t) => [t.id, t])
+      );
+      const delegationReport = await executeDelegatedWaves({
+        tasks: pendingTasks.map((t) => ({
+          id: t.id,
+          title: t.title,
+          description: t.description,
+          role: t.role,
+          targetPaths: t.targetPaths,
+          dependsOn: t.dependsOn,
+          priority: t.priority,
+        })),
+        options: options.delegation,
+        signal: options.signal,
+        onEvent: (ev) => {
+          if (ev.type === 'wave_started') {
+            emit({
+              phase: 'task_execution',
+              iteration,
+              waveIndex: ev.waveIndex,
+              parallelCount: ev.parallelCount,
+              message: `Wave ${ev.waveIndex + 1}: dispatching ${ev.taskIds.length} delegated task(s) across ${ev.parallelCount} parallel worker(s)...`,
+            });
+          } else if (ev.type === 'task_started') {
+            const taskRef = pendingById.get(ev.node.task.id);
+            if (taskRef) {
+              taskRef.status = 'running';
+              taskRef.iteration = iteration;
+              taskRef.role = ev.node.role;
+              taskRef.waveIndex = ev.waveIndex;
+              taskRef.workerSlot = ev.workerSlot;
+            }
+            emit({
+              phase: 'task_execution',
+              iteration,
+              task: taskRef,
+              waveIndex: ev.waveIndex,
+              workerSlot: ev.workerSlot,
+              message: `[Worker ${ev.workerSlot + 1} · ${ev.node.profile.label}] Executing "${ev.node.task.title}"...`,
+            });
+          } else if (ev.type === 'task_retrying') {
+            emit({
+              phase: 'task_execution',
+              iteration,
+              waveIndex: ev.waveIndex,
+              workerSlot: ev.workerSlot,
+              message: `[Worker ${ev.workerSlot + 1}] Retrying "${ev.node.task.title}" (${ev.attempt}/${ev.maxAttempts}) after: ${ev.error}`,
+            });
+          }
+        },
+        worker: async ({ node, workerSlot, upstreamResults, signal }) => {
+          const taskRef = pendingById.get(node.task.id)!;
+          const upstreamSummaries = node.dependsOn
+            .map((depId) => upstreamResults.get(depId))
+            .filter((r): r is NonNullable<typeof r> => Boolean(r && r.status === 'completed'))
+            .map((r) => ({
+              taskId: r.taskId,
+              title: r.title,
+              role: r.role,
+              summary: r.summary || r.title,
+            }));
 
-      for (const task of pendingTasks) {
-        if (options.signal?.aborted) {
-          task.status = 'blocked';
-          task.error = 'Aborted by caller';
-          break;
-        }
-
-        task.status = 'running';
-        task.iteration = iteration;
-        emit({
-          phase: 'task_execution',
-          iteration,
-          task,
-          message: `Executing task "${task.title}"...`,
-        });
-
-        const taskStart = Date.now();
-        try {
           const execRes = await options.executeTask({
             goal: options.goal,
-            task,
+            task: taskRef,
             iteration,
             project: currentProject,
             vault: vaultSnapshot,
-            signal: options.signal,
+            signal,
+            workerSlot,
+            waveIndex: node.waveIndex,
+            role: node.role,
+            specialistDirective: node.profile.directive,
+            upstreamSummaries,
           });
-          task.status = 'completed';
-          task.summary = execRes.summary;
-          executedThisIter.push({ ...task });
-          completedTasks.push({ ...task });
 
-          for (const mod of execRes.modifications) {
-            aggregatedMods.set(mod.path, mod);
-          }
-          if (execRes.followUpTasks && execRes.followUpTasks.length > 0) {
-            for (const f of execRes.followUpTasks) {
-              followUps.push({
-                id: f.id || `task_f_${iteration}_${followUps.length + 1}`,
-                title: f.title,
-                description: f.description,
-                targetPaths: f.targetPaths,
-                status: 'pending',
-              });
-            }
-          }
+          return {
+            summary: execRes.summary,
+            modifications: execRes.modifications,
+            followUpTasks: execRes.followUpTasks?.map((f, fIdx) => ({
+              id: f.id || `task_f_${iteration}_${node.task.id}_${fIdx + 1}`,
+              title: f.title,
+              description: f.description,
+              targetPaths: f.targetPaths,
+              role: f.role,
+              dependsOn: f.dependsOn,
+              priority: f.priority,
+            })),
+          };
+        },
+      });
 
+      const executedThisIter: AutonomousTask[] = [];
+      for (const rec of delegationReport.records) {
+        const taskRef = pendingById.get(rec.taskId);
+        if (taskRef) {
+          taskRef.iteration = iteration;
+          taskRef.role = rec.role;
+          taskRef.waveIndex = rec.waveIndex;
+          taskRef.workerSlot = rec.workerSlot;
+          taskRef.durationMs = rec.durationMs;
+          if (rec.status === 'completed') {
+            taskRef.status = 'completed';
+            taskRef.summary = rec.summary;
+            executedThisIter.push({ ...taskRef });
+            completedTasks.push({ ...taskRef });
+          } else if (rec.status === 'blocked' || rec.status === 'aborted') {
+            taskRef.status = 'blocked';
+            taskRef.error = rec.error;
+            executedThisIter.push({ ...taskRef });
+          } else {
+            taskRef.status = 'failed';
+            taskRef.error = rec.error;
+            executedThisIter.push({ ...taskRef });
+          }
+        }
+
+        if (rec.status === 'completed' || rec.status === 'failed') {
           iterToolCalls.push({
-            id: `tc_task_${task.id}_${iteration}`,
+            id: `tc_task_${rec.taskId}_${iteration}`,
             toolName: 'recursive_task',
-            status: 'success',
-            executionTimeMs: Math.max(1, Date.now() - taskStart),
+            status: rec.status === 'completed' ? 'success' : 'failed',
+            executionTimeMs: rec.durationMs,
             arguments: {
-              taskId: task.id,
-              title: task.title,
+              taskId: rec.taskId,
+              title: rec.title,
+              role: rec.role,
+              waveIndex: rec.waveIndex,
+              workerSlot: rec.workerSlot,
+              attemptCount: rec.attemptCount,
               iteration,
             },
-            result: {
-              summary: execRes.summary,
-              proposedFiles: execRes.modifications.map((m) => `${m.action}:${m.path}`),
-              followUpsQueued: execRes.followUpTasks?.length || 0,
-            },
-            timestamp: Date.now(),
+            result:
+              rec.status === 'completed'
+                ? {
+                    summary: rec.summary,
+                    proposedFiles: rec.modifications.map((m) => `${m.action}:${m.path}`),
+                    followUpsQueued: rec.followUpTasks.length,
+                  }
+                : undefined,
+            error: rec.status === 'failed' ? rec.error : undefined,
+            timestamp: rec.endedAt,
           });
-        } catch (err: any) {
-          task.status = 'failed';
-          task.error = err?.message || 'Task execution failed';
-          executedThisIter.push({ ...task });
-          iterToolCalls.push({
-            id: `tc_task_${task.id}_${iteration}`,
-            toolName: 'recursive_task',
-            status: 'failed',
-            executionTimeMs: Math.max(1, Date.now() - taskStart),
-            arguments: { taskId: task.id, title: task.title, iteration },
-            error: task.error,
-            timestamp: Date.now(),
-          });
-          const rolledBackProj = rollbackToCommit(currentProject, checkpointCommit.id);
-          currentProject = rolledBackProj;
-          allToolCalls.push(...iterToolCalls);
-          return {
-            success: false,
-            goal: options.goal,
-            iterationsCompleted: iteration,
-            totalTasksExecuted: completedTasks.length,
-            completedTasks,
-            remainingTasks: taskQueue.filter((t) => t.status === 'pending'),
-            project: currentProject,
-            commits,
-            attestations,
-            auditLedger: ledger,
-            traces,
-            toolCalls: allToolCalls,
-            aborted: false,
-            reason: `Task "${task.title}" failed: ${task.error}`,
-          };
         }
       }
 
-      for (const f of followUps) {
-        taskQueue.push(f);
+      if (!delegationReport.ok) {
+        currentProject = rollbackToCommit(currentProject, checkpointCommit.id);
+        if (delegationReport.failureCode === 'ERR_PARALLEL_WRITE_CONFLICT') {
+          ledger = recordControlPlaneAudit(
+            ledger,
+            'parallel_write_conflict_halted',
+            cycleId,
+            actor,
+            {
+              iteration,
+              conflicts: delegationReport.conflicts,
+              rolledBackTo: checkpointCommit.id,
+            }
+          );
+        }
+        allToolCalls.push(...iterToolCalls);
+        return {
+          success: false,
+          goal: options.goal,
+          iterationsCompleted: iteration,
+          totalTasksExecuted: completedTasks.length,
+          completedTasks,
+          remainingTasks: taskQueue.filter((t) => t.status === 'pending'),
+          project: currentProject,
+          commits,
+          attestations,
+          auditLedger: ledger,
+          traces,
+          toolCalls: allToolCalls,
+          aborted: delegationReport.aborted,
+          reason: delegationReport.reason || 'Parallel task delegation halted.',
+          delegationMetrics: delegationReport.metrics,
+        };
       }
 
-      const modifications = Array.from(aggregatedMods.values());
+      for (const f of delegationReport.followUpTasks) {
+        taskQueue.push({
+          id: f.id,
+          title: f.title,
+          description: f.description,
+          targetPaths: f.targetPaths,
+          role: f.role,
+          dependsOn: f.dependsOn,
+          priority: f.priority,
+          status: 'pending',
+        });
+      }
+
+      const modifications: FileModification[] = delegationReport.mergedModifications;
 
       // Step 4: Evaluate all file modifications
       emit({
@@ -1094,6 +1238,7 @@ export class RecursiveEngine {
         rolledBack: false,
         toolCalls: iterToolCalls,
         durationMs: Date.now() - iterStart,
+        delegationReport,
       });
       allToolCalls.push(...iterToolCalls);
 
@@ -1105,6 +1250,31 @@ export class RecursiveEngine {
 
     const remainingTasks = taskQueue.filter((t) => t.status === 'pending');
     const allTasksComplete = remainingTasks.length === 0 && completedTasks.length > 0;
+    const aggregatedMetrics: DelegationExecutionMetrics | undefined = traces.reduce<
+      DelegationExecutionMetrics | undefined
+    >((acc, tr) => {
+      const m = tr.delegationReport?.metrics;
+      if (!m) return acc;
+      if (!acc) return { ...m };
+      const sumTaskDurationMs = acc.sumTaskDurationMs + m.sumTaskDurationMs;
+      const criticalPathMs = acc.criticalPathMs + m.criticalPathMs;
+      return {
+        totalTasks: acc.totalTasks + m.totalTasks,
+        completedCount: acc.completedCount + m.completedCount,
+        failedCount: acc.failedCount + m.failedCount,
+        blockedCount: acc.blockedCount + m.blockedCount,
+        abortedCount: acc.abortedCount + m.abortedCount,
+        waveCount: acc.waveCount + m.waveCount,
+        maxConcurrencyConfigured: Math.max(acc.maxConcurrencyConfigured, m.maxConcurrencyConfigured),
+        maxParallelismObserved: Math.max(acc.maxParallelismObserved, m.maxParallelismObserved),
+        totalDurationMs: acc.totalDurationMs + m.totalDurationMs,
+        sumTaskDurationMs,
+        criticalPathMs,
+        parallelSpeedupRatio:
+          criticalPathMs > 0 ? Number((sumTaskDurationMs / criticalPathMs).toFixed(2)) : 1,
+      };
+    }, undefined);
+
     emit({
       phase: 'completed',
       iteration,
@@ -1127,6 +1297,7 @@ export class RecursiveEngine {
       traces,
       toolCalls: allToolCalls,
       aborted: false,
+      delegationMetrics: aggregatedMetrics,
       reason:
         remainingTasks.length > 0
           ? `Reached maxIterations=${maxIterations} with ${remainingTasks.length} pending task(s).`
@@ -1160,8 +1331,40 @@ const COMPLEX_SCOPE_RE =
 const FILE_TARGET_RE =
   /(?:@[a-zA-Z0-9_./-]+|\b[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_.-]+)+\b|\b[a-zA-Z0-9_-]+\.(?:ts|tsx|js|jsx|py|html|css|json|sql|md)\b)/g;
 
+function attachDelegationMetadata(
+  rawTasks: Array<Omit<AutonomousTask, 'status'>>
+): Array<Omit<AutonomousTask, 'status'>> {
+  const enriched = rawTasks.map((t) => {
+    const role = inferSpecialistRole(t);
+    const targetPaths = inferTargetPaths(t);
+    return {
+      ...t,
+      role,
+      targetPaths: targetPaths.length > 0 ? targetPaths : undefined,
+      priority: SPECIALIST_PROFILES[role].priorityWeight,
+    };
+  });
+
+  // Wire verification/audit/test stages after prior implementation/architect steps so
+  // independent build steps run concurrently in Wave 0 while verification fans in on Wave 1+.
+  const priorNonVerifyIds: string[] = [];
+  return enriched.map((t) => {
+    const isVerifyStage = t.role === 'tester' || t.role === 'auditor' || t.role === 'security';
+    if (isVerifyStage && priorNonVerifyIds.length > 0) {
+      return {
+        ...t,
+        dependsOn: t.dependsOn && t.dependsOn.length > 0 ? t.dependsOn : [...priorNonVerifyIds],
+      };
+    }
+    if (!isVerifyStage) {
+      priorNonVerifyIds.push(t.id);
+    }
+    return t;
+  });
+}
+
 /**
- * Splits a complex or multi-step user prompt into ordered, bounded AutonomousTask items.
+ * Splits a complex or multi-step user prompt into ordered, DAG-annotated AutonomousTask items.
  */
 export function decomposePromptIntoTasks(
   prompt: string
@@ -1179,11 +1382,13 @@ export function decomposePromptIntoTasks(
     trimmed.split(/\n+/).filter((l) => /^\s*(?:\d+[.)]|[-*•])\s+/.test(l)).length >= 2;
 
   if (hasExplicitList && listLines.length >= 2) {
-    return listLines.slice(0, 5).map((clause, idx) => ({
-      id: `step_${idx + 1}`,
-      title: `Step ${idx + 1}: ${clause.slice(0, 52)}${clause.length > 52 ? '...' : ''}`,
-      description: clause,
-    }));
+    return attachDelegationMetadata(
+      listLines.slice(0, 6).map((clause, idx) => ({
+        id: `step_${idx + 1}`,
+        title: `Step ${idx + 1}: ${clause.slice(0, 52)}${clause.length > 52 ? '...' : ''}`,
+        description: clause,
+      }))
+    );
   }
 
   // 2. Check for inline sequential connectors ("and then", "then", ";", "after that", "followed by", "finally")
@@ -1193,11 +1398,13 @@ export function decomposePromptIntoTasks(
     .filter((s) => s.length > 4);
 
   if (clauses.length >= 2) {
-    return clauses.slice(0, 5).map((clause, idx) => ({
-      id: `step_${idx + 1}`,
-      title: `Step ${idx + 1}: ${clause.slice(0, 52)}${clause.length > 52 ? '...' : ''}`,
-      description: clause,
-    }));
+    return attachDelegationMetadata(
+      clauses.slice(0, 6).map((clause, idx) => ({
+        id: `step_${idx + 1}`,
+        title: `Step ${idx + 1}: ${clause.slice(0, 52)}${clause.length > 52 ? '...' : ''}`,
+        description: clause,
+      }))
+    );
   }
 
   // 3. Check for comma/conjunction joined action clauses ("Build X, add Y, and write tests for Z")
@@ -1207,26 +1414,31 @@ export function decomposePromptIntoTasks(
     .filter((s) => s.length > 5);
 
   if (actionJoinClauses.length >= 2) {
-    return actionJoinClauses.slice(0, 5).map((clause, idx) => ({
-      id: `step_${idx + 1}`,
-      title: `Step ${idx + 1}: ${clause.slice(0, 52)}${clause.length > 52 ? '...' : ''}`,
-      description: clause,
-    }));
+    return attachDelegationMetadata(
+      actionJoinClauses.slice(0, 6).map((clause, idx) => ({
+        id: `step_${idx + 1}`,
+        title: `Step ${idx + 1}: ${clause.slice(0, 52)}${clause.length > 52 ? '...' : ''}`,
+        description: clause,
+      }))
+    );
   }
 
-  // 4. Single high-complexity prompt: decompose into synthesis + verification/refinement phases
-  return [
+  // 4. Single high-complexity prompt: decompose into synthesis + dependent verification/refinement phases
+  return attachDelegationMetadata([
     {
       id: 'step_1_synthesize',
       title: 'Synthesize & implement workspace changes',
       description: trimmed,
+      role: 'builder',
     },
     {
       id: 'step_2_verify_refine',
       title: 'Audit invariants & finalize workspace deliverables',
       description: `Verify structural invariants, edge cases, and security posture for: ${trimmed}`,
+      role: 'auditor',
+      dependsOn: ['step_1_synthesize'],
     },
-  ];
+  ]);
 }
 
 /**

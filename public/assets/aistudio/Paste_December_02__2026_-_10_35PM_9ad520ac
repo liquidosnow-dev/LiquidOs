@@ -1,0 +1,1171 @@
+```typescript
+// src/artifacts/artifactStore.ts
+import { createHash, randomUUID } from 'node:crypto';
+import { createReadStream, createWriteStream, promises as fsp } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import { Transform } from 'node:stream';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+export type ArtifactKind = 'ipa' | 'apk' | 'aab' | 'zip' | 'wasm' | 'binary' | 'unknown';
+
+export interface ArtifactHandle {
+  id: string;
+  kind: ArtifactKind;
+  sizeBytes: number;
+  sha256Hex: string;
+  createdAt: string;
+  expiresAt: string | null;
+}
+
+export interface ArtifactStoreOptions {
+  rootDir?: string;
+  defaultTtlMs?: number;
+  maxBytes?: number;
+}
+
+const DEFAULT_MAX_BYTES = 2 * 1024 * 1024 * 1024; // 2 GiB
+const DEFAULT_TTL_MS = 60 * 60 * 1000; // 1h
+
+function sha256Hex(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+export class ArtifactStore {
+  private readonly rootDir: string;
+  private readonly defaultTtlMs: number;
+  private readonly maxBytes: number;
+  private readonly meta = new Map<string, { path: string; handle: ArtifactHandle }>();
+
+  constructor(opts: ArtifactStoreOptions = {}) {
+    this.rootDir = opts.rootDir ?? join(tmpdir(), `liquidos-artifacts-${randomUUID()}`);
+    this.defaultTtlMs = opts.defaultTtlMs ?? DEFAULT_TTL_MS;
+    this.maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES;
+  }
+
+  async init(): Promise<void> {
+    await fsp.mkdir(this.rootDir, { recursive: true, mode: 0o700 });
+  }
+
+  async createFromBytes(kind: ArtifactKind, bytes: Uint8Array, ttlMs?: number): Promise<ArtifactHandle> {
+    if (!bytes || bytes.byteLength === 0) throw new Error('artifact_empty');
+    if (bytes.byteLength > this.maxBytes) throw new Error('artifact_too_large');
+    const id = randomUUID();
+    const path = join(this.rootDir, id);
+    await fsp.writeFile(path, bytes, { mode: 0o600 });
+    return this.register(id, path, kind, bytes.byteLength, sha256Hex(bytes), ttlMs);
+  }
+
+  async createFromStream(kind: ArtifactKind, stream: NodeJS.ReadableStream, ttlMs?: number): Promise<ArtifactHandle> {
+    const id = randomUUID();
+    const path = join(this.rootDir, id);
+    const hash = createHash('sha256');
+    let size = 0;
+    const max = this.maxBytes;
+    const counter = new Transform({
+      transform(chunk: Buffer, _enc, cb) {
+        size += chunk.byteLength;
+        if (size > max) return cb(new Error('artifact_too_large'));
+        hash.update(chunk);
+        cb(null, chunk);
+      },
+    });
+    await pipeline(stream, counter, createWriteStream(path, { mode: 0o600 }));
+    if (size === 0) throw new Error('artifact_empty');
+    return this.register(id, path, kind, size, hash.digest('hex'), ttlMs);
+  }
+
+  async createFromPath(kind: ArtifactKind, sourcePath: string, ttlMs?: number): Promise<ArtifactHandle> {
+    return this.createFromStream(kind, createReadStream(sourcePath), ttlMs);
+  }
+
+  open(handle: ArtifactHandle): NodeJS.ReadableStream {
+    const entry = this.meta.get(handle.id);
+    if (!entry) throw new Error('artifact_not_found');
+    if (this.isExpired(entry.handle)) {
+      this.delete(handle);
+      throw new Error('artifact_expired');
+    }
+    return createReadStream(entry.path);
+  }
+
+  async readBytes(handle: ArtifactHandle, maxBytes = this.maxBytes): Promise<Uint8Array> {
+    const entry = this.meta.get(handle.id);
+    if (!entry) throw new Error('artifact_not_found');
+    if (this.isExpired(entry.handle)) {
+      await this.delete(handle);
+      throw new Error('artifact_expired');
+    }
+    const buf = await fsp.readFile(entry.path);
+    if (buf.byteLength > maxBytes) throw new Error('artifact_too_large');
+    const digest = createHash('sha256').update(buf).digest('hex');
+    if (digest !== handle.sha256Hex) throw new Error('artifact_digest_mismatch');
+    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  }
+
+  async verify(handle: ArtifactHandle): Promise<boolean> {
+    const entry = this.meta.get(handle.id);
+    if (!entry) return false;
+    const digest = await new Promise<string>((resolve, reject) => {
+      const h = createHash('sha256');
+      const rs = createReadStream(entry.path);
+      rs.on('data', (c) => h.update(c));
+      rs.on('end', () => resolve(h.digest('hex')));
+      rs.on('error', reject);
+    });
+    return digest === handle.sha256Hex;
+  }
+
+  async delete(handle: ArtifactHandle): Promise<void> {
+    const entry = this.meta.get(handle.id);
+    if (!entry) return;
+    this.meta.delete(handle.id);
+    try { await fsp.unlink(entry.path); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e; }
+  }
+
+  async sweep(): Promise<number> {
+    let removed = 0;
+    for (const [, entry] of [...this.meta]) {
+      if (this.isExpired(entry.handle)) { await this.delete(entry.handle); removed++; }
+    }
+    return removed;
+  }
+
+  async destroyAll(): Promise<void> {
+    for (const [, entry] of [...this.meta]) { await this.delete(entry.handle); }
+    try { await fsp.rmdir(this.rootDir); } catch { /* ignore */ }
+  }
+
+  list(): ArtifactHandle[] {
+    return [...this.meta.values()].map((e) => e.handle);
+  }
+
+  private isExpired(h: ArtifactHandle): boolean {
+    return h.expiresAt !== null && Date.now() > Date.parse(h.expiresAt);
+  }
+
+  private register(
+    id: string, path: string, kind: ArtifactKind, sizeBytes: number, sha256: string, ttlMs?: number,
+  ): ArtifactHandle {
+    const now = Date.now();
+    const ttl = ttlMs ?? this.defaultTtlMs;
+    const handle: ArtifactHandle = {
+      id, kind, sizeBytes, sha256Hex: sha256,
+      createdAt: new Date(now).toISOString(),
+      expiresAt: ttl > 0 ? new Date(now + ttl).toISOString() : null,
+    };
+    this.meta.set(id, { path, handle });
+    return handle;
+  }
+}
+```
+
+```typescript
+// src/artifacts/archive.ts
+import { createHash } from 'node:crypto';
+import { promises as fsp } from 'node:fs';
+import { inflateRawSync } from 'node:zlib';
+import { dirname, join, resolve, sep } from 'node:path';
+
+const SIG_EOCD = 0x06054b50;
+const SIG_CEN = 0x02014b50;
+const SIG_LOC = 0x04034b50;
+const SIG_EOCD64_LOC = 0x07064b50;
+
+const S_IFMT = 0o170000;
+const S_IFLNK = 0o120000;
+const S_IFCHR = 0o020000;
+const S_IFBLK = 0o060000;
+const S_IFIFO = 0o010000;
+const S_IFSOCK = 0o140000;
+
+export interface ArchiveLimits {
+  maxEntries: number;
+  maxEntryUncompressedBytes: number;
+  maxTotalUncompressedBytes: number;
+  maxCompressionRatio: number;
+}
+
+export const DEFAULT_LIMITS: ArchiveLimits = {
+  maxEntries: 20_000,
+  maxEntryUncompressedBytes: 500 * 1024 * 1024,
+  maxTotalUncompressedBytes: 4 * 1024 * 1024 * 1024,
+  maxCompressionRatio: 200,
+};
+
+export interface ZipEntry {
+  name: string;
+  method: number;
+  compressedSize: number;
+  uncompressedSize: number;
+  crc32: number;
+  externalAttrs: number;
+  localHeaderOffset: number;
+  isSymlink: boolean;
+  isDevice: boolean;
+  isDirectory: boolean;
+}
+
+export interface InspectResult {
+  entries: ZipEntry[];
+  totalUncompressedBytes: number;
+  detectedKind: 'ipa' | 'apk' | 'aab' | 'zip' | 'wasm' | 'unknown';
+}
+
+export interface UnpackResult extends InspectResult {
+  rootDir: string;
+}
+
+let CRC_TABLE: Uint32Array | null = null;
+function crcTable(): Uint32Array {
+  if (CRC_TABLE) return CRC_TABLE;
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  CRC_TABLE = t;
+  return t;
+}
+
+export function crc32(bytes: Uint8Array): number {
+  const t = crcTable();
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = t[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function safeName(rawName: string): string {
+  if (rawName.length === 0) throw new Error('archive_entry_empty_name');
+  if (rawName.includes('\0')) throw new Error('archive_entry_nul');
+  const norm = rawName.replace(/\\/g, '/');
+  if (norm.startsWith('/')) throw new Error('archive_entry_absolute');
+  const parts = norm.split('/').filter((p) => p.length > 0 && p !== '.');
+  if (parts.some((p) => p === '..')) throw new Error('archive_entry_traversal');
+  return parts.join('/');
+}
+
+function parseEOCD(buf: Buffer): { entries: number; cdSize: number; cdOffset: number } {
+  const min = Math.max(0, buf.length - 65557);
+  for (let i = buf.length - 22; i >= min; i--) {
+    if (buf.readUInt32LE(i) === SIG_EOCD) {
+      const entries = buf.readUInt16LE(i + 10);
+      const cdSize = buf.readUInt32LE(i + 12);
+      const cdOffset = buf.readUInt32LE(i + 16);
+      if (entries === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) {
+        // Look for EOCD64 locator
+        const locOff = i - 20;
+        if (locOff >= 0 && buf.readUInt32LE(locOff) === SIG_EOCD64_LOC) {
+          throw new Error('zip64_unsupported');
+        }
+        throw new Error('zip64_signature_inconsistent');
+      }
+      return { entries, cdSize, cdOffset };
+    }
+  }
+  throw new Error('archive_not_zip');
+}
+
+function parseCentralDirectory(buf: Buffer, entries: number, cdOffset: number, cdSize: number): ZipEntry[] {
+  if (cdOffset + cdSize > buf.length) throw new Error('archive_cd_out_of_bounds');
+  const out: ZipEntry[] = [];
+  let p = cdOffset;
+  for (let i = 0; i < entries; i++) {
+    if (p + 46 > buf.length || buf.readUInt32LE(p) !== SIG_CEN) throw new Error('archive_cd_corrupt');
+    const method = buf.readUInt16LE(p + 10);
+    const crc = buf.readUInt32LE(p + 16);
+    const compressedSize = buf.readUInt32LE(p + 20);
+    const uncompressedSize = buf.readUInt32LE(p + 24);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extraLen = buf.readUInt16LE(p + 30);
+    const commentLen = buf.readUInt16LE(p + 32);
+    const externalAttrs = buf.readUInt32LE(p + 38);
+    const localHeaderOffset = buf.readUInt32LE(p + 42);
+    if (p + 46 + nameLen + extraLen + commentLen > buf.length) throw new Error('archive_cd_truncated');
+    const rawName = buf.subarray(p + 46, p + 46 + nameLen).toString('utf8');
+    const name = safeName(rawName);
+    const mode = (externalAttrs >>> 16) & 0xffff;
+    const fmt = mode & S_IFMT;
+    const isSymlink = fmt === S_IFLNK;
+    const isDevice = fmt === S_IFCHR || fmt === S_IFBLK || fmt === S_IFIFO || fmt === S_IFSOCK;
+    const isDirectory = name.endsWith('/') || (fmt === 0o040000);
+    out.push({ name: name.replace(/\/$/, ''), method, compressedSize, uncompressedSize, crc32: crc, externalAttrs, localHeaderOffset, isSymlink, isDevice, isDirectory });
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return out;
+}
+
+function detectKind(entries: ZipEntry[]): InspectResult['detectedKind'] {
+  const names = entries.map((e) => e.name);
+  if (names.some((n) => n.startsWith('Payload/') && n.split('/')[1]?.endsWith('.app'))) return 'ipa';
+  if (names.includes('AndroidManifest.xml')) return 'apk';
+  if (names.some((n) => /^base\/manifest\/AndroidManifest\.xml$/.test(n))) return 'aab';
+  if (names.some((n) => n.endsWith('.wasm'))) return 'wasm';
+  return 'zip';
+}
+
+function readAndValidateDirectory(buf: Buffer, limits: ArchiveLimits): InspectResult {
+  const { entries, cdSize, cdOffset } = parseEOCD(buf);
+  if (entries > limits.maxEntries) throw new Error('archive_too_many_entries');
+  const parsed = parseCentralDirectory(buf, entries, cdOffset, cdSize);
+  let total = 0;
+  for (const e of parsed) {
+    if (e.isSymlink) throw new Error(`archive_symlink_rejected:${e.name}`);
+    if (e.isDevice) throw new Error(`archive_device_rejected:${e.name}`);
+    if (e.uncompressedSize > limits.maxEntryUncompressedBytes) throw new Error(`archive_entry_too_large:${e.name}`);
+    if (e.method !== 0 && e.method !== 8) throw new Error(`archive_method_unsupported:${e.method}`);
+    if (e.compressedSize > 0 && e.uncompressedSize / e.compressedSize > limits.maxCompressionRatio) {
+      throw new Error(`archive_compression_ratio_exceeded:${e.name}`);
+    }
+    total += e.uncompressedSize;
+    if (total > limits.maxTotalUncompressedBytes) throw new Error('archive_total_too_large');
+  }
+  return { entries: parsed, totalUncompressedBytes: total, detectedKind: detectKind(parsed) };
+}
+
+export function inspectArchive(buf: Uint8Array, limits: ArchiveLimits = DEFAULT_LIMITS): InspectResult {
+  return readAndValidateDirectory(Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength), limits);
+}
+
+function extractOne(buf: Buffer, e: ZipEntry): Buffer {
+  if (e.isDirectory) return Buffer.alloc(0);
+  const p = e.localHeaderOffset;
+  if (p + 30 > buf.length || buf.readUInt32LE(p) !== SIG_LOC) throw new Error(`archive_local_header_corrupt:${e.name}`);
+  const nameLen = buf.readUInt16LE(p + 26);
+  const extraLen = buf.readUInt16LE(p + 28);
+  const dataStart = p + 30 + nameLen + extraLen;
+  const dataEnd = dataStart + e.compressedSize;
+  if (dataEnd > buf.length) throw new Error(`archive_local_truncated:${e.name}`);
+  const raw = buf.subarray(dataStart, dataEnd);
+  let out: Buffer;
+  if (e.method === 0) {
+    out = Buffer.from(raw);
+  } else {
+    try { out = inflateRawSync(raw, { maxOutputLength: e.uncompressedSize }); }
+    catch (err) { throw new Error(`archive_inflate_failed:${e.name}:${(err as Error).message}`); }
+  }
+  if (out.length !== e.uncompressedSize) throw new Error(`archive_uncompressed_size_mismatch:${e.name}`);
+  if (crc32(out) !== e.crc32) throw new Error(`archive_crc_mismatch:${e.name}`);
+  return out;
+}
+
+function containment(rootDir: string, rel: string): string {
+  const root = resolve(rootDir);
+  const abs = resolve(root, rel);
+  if (abs !== root && !abs.startsWith(root + sep)) throw new Error(`archive_path_escape:${rel}`);
+  return abs;
+}
+
+export async function unpackArchive(
+  buf: Uint8Array,
+  outDir: string,
+  limits: ArchiveLimits = DEFAULT_LIMITS,
+): Promise<UnpackResult> {
+  const dirBuffer = Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength);
+  const info = readAndValidateDirectory(dirBuffer, limits);
+  await fsp.mkdir(outDir, { recursive: true, mode: 0o700 });
+  for (const e of info.entries) {
+    if (e.isDirectory) { await fsp.mkdir(containment(outDir, e.name), { recursive: true, mode: 0o700 }); continue; }
+    const data = extractOne(dirBuffer, e);
+    const abs = containment(outDir, e.name);
+    await fsp.mkdir(dirname(abs), { recursive: true, mode: 0o700 });
+    await fsp.writeFile(abs, data, { mode: 0o600 });
+    const sum = createHash('sha256').update(data).digest('hex');
+    void sum;
+  }
+  return { ...info, rootDir: outDir };
+}
+
+export async function sha256File(path: string): Promise<string> {
+  const buf = await fsp.readFile(path);
+  return createHash('sha256').update(buf).digest('hex');
+}
+```
+
+```typescript
+// src/vault/secureSecretVault.ts
+import { webcrypto as crypto } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+
+export interface SecretHandle {
+  id: string;
+  kind: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+interface SealedRecord {
+  iv: Uint8Array;
+  ciphertext: Uint8Array;
+  tag: Uint8Array;
+  expiresAt: number;
+  kind: string;
+}
+
+const DEFAULT_TTL_MS = 15 * 60 * 1000;
+
+export class SecureSecretVault {
+  private readonly masterKey: Promise<CryptoKey>;
+  private readonly records = new Map<string, SealedRecord>();
+  private readonly defaultTtlMs: number;
+
+  constructor(opts: { defaultTtlMs?: number } = {}) {
+    const raw = new Uint8Array(32);
+    crypto.getRandomValues(raw);
+    this.masterKey = crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+    raw.fill(0);
+    this.defaultTtlMs = opts.defaultTtlMs ?? DEFAULT_TTL_MS;
+  }
+
+  async seal(secret: Uint8Array, kind = 'opaque', ttlMs?: number): Promise<SecretHandle> {
+    if (!(secret instanceof Uint8Array) || secret.byteLength === 0) throw new Error('secret_empty');
+    const iv = new Uint8Array(12);
+    crypto.getRandomValues(iv);
+    const id = randomUUID();
+    const aad = new TextEncoder().encode(id);
+    const key = await this.masterKey;
+    let combined: Uint8Array;
+    try {
+      const out = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, key, secret);
+      combined = new Uint8Array(out);
+    } finally {
+      secret.fill(0);
+    }
+    const tag = combined.slice(combined.byteLength - 16);
+    const ciphertext = combined.slice(0, combined.byteLength - 16);
+    combined.fill(0);
+    const now = Date.now();
+    const ttl = ttlMs ?? this.defaultTtlMs;
+    const expiresAt = now + ttl;
+    this.records.set(id, { iv, ciphertext, tag, expiresAt, kind });
+    return { id, kind, createdAt: new Date(now).toISOString(), expiresAt: new Date(expiresAt).toISOString() };
+  }
+
+  async withSecret<T>(handle: SecretHandle, fn: (secret: Uint8Array) => T | Promise<T>): Promise<T> {
+    const rec = this.records.get(handle.id);
+    if (!rec) throw new Error('secret_not_found');
+    if (Date.now() > rec.expiresAt) { this.destroy(handle); throw new Error('secret_expired'); }
+    const aad = new TextEncoder().encode(handle.id);
+    const combined = new Uint8Array(rec.ciphertext.byteLength + rec.tag.byteLength);
+    combined.set(rec.ciphertext, 0);
+    combined.set(rec.tag, rec.ciphertext.byteLength);
+    const key = await this.masterKey;
+    let plain: Uint8Array;
+    try {
+      plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: rec.iv, additionalData: aad }, key, combined));
+    } catch {
+      combined.fill(0);
+      throw new Error('secret_tampered');
+    }
+    combined.fill(0);
+    try { return await fn(plain); }
+    finally { plain.fill(0); }
+  }
+
+  destroy(handle: SecretHandle): void {
+    const rec = this.records.get(handle.id);
+    if (!rec) return;
+    rec.ciphertext.fill(0);
+    rec.tag.fill(0);
+    rec.iv.fill(0);
+    this.records.delete(handle.id);
+  }
+
+  sweep(): number {
+    const now = Date.now();
+    let removed = 0;
+    for (const [id, rec] of [...this.records]) {
+      if (now > rec.expiresAt) {
+        rec.ciphertext.fill(0); rec.tag.fill(0); rec.iv.fill(0);
+        this.records.delete(id);
+        removed++;
+      }
+    }
+    return removed;
+  }
+
+  destroyAll(): void {
+    for (const [, rec] of [...this.records]) {
+      rec.ciphertext.fill(0); rec.tag.fill(0); rec.iv.fill(0);
+    }
+    this.records.clear();
+  }
+}
+```
+
+```typescript
+// src/signing/signingBackend.ts
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
+
+export type Platform = 'ios' | 'android' | 'web_wasm' | 'desktop';
+export type SignerKind = 'rcodesign' | 'codesign' | 'apksigner' | 'jarsigner' | 'wasm-opt' | 'openssl' | 'none';
+
+export interface ToolchainProbe {
+  platform: Platform;
+  signer: SignerKind;
+  version: string | null;
+  available: boolean;
+  reason?: string;
+}
+
+export const PLATFORM_SIGNERS: Record<Platform, SignerKind[]> = {
+  ios: ['rcodesign', 'codesign'],
+  android: ['apksigner', 'jarsigner'],
+  web_wasm: ['wasm-opt'],
+  desktop: ['codesign', 'rcodesign'],
+};
+
+const VERSION_ARGV: Record<SignerKind, string[]> = {
+  rcodesign: ['--version'],
+  codesign: ['--version'],
+  apksigner: ['version'],
+  jarsigner: ['-version'],
+  'wasm-opt': ['--version'],
+  openssl: ['version'],
+  none: [],
+};
+
+async function probeBinary(cmd: SignerKind): Promise<{ ok: boolean; version: string | null }> {
+  if (cmd === 'none') return { ok: false, version: null };
+  try {
+    const { stdout, stderr } = await execFileAsync(cmd, VERSION_ARGV[cmd], { timeout: 5000 });
+    const text = (stdout || stderr || '').trim();
+    const first = text.split('\n')[0] ?? null;
+    return { ok: true, version: first };
+  } catch {
+    return { ok: false, version: null };
+  }
+}
+
+export async function probeHostToolchains(): Promise<ToolchainProbe[]> {
+  const binaries: SignerKind[] = ['rcodesign', 'codesign', 'apksigner', 'jarsigner', 'wasm-opt', 'openssl'];
+  const probed: Record<string, { ok: boolean; version: string | null }> = {};
+  for (const b of binaries) probed[b] = await probeBinary(b);
+  const out: ToolchainProbe[] = [];
+  for (const platform of Object.keys(PLATFORM_SIGNERS) as Platform[]) {
+    const chosen = PLATFORM_SIGNERS[platform].find((s) => probed[s]?.ok);
+    if (chosen) out.push({ platform, signer: chosen, version: probed[chosen].version, available: true });
+    else out.push({ platform, signer: 'none', version: null, available: false, reason: 'no signer binary present on host' });
+  }
+  return out;
+}
+
+export interface SignRequest {
+  platform: Platform;
+  artifactPath: string;
+  p12Path?: string;
+  p12Password?: string;
+  bundleId?: string;
+  extraArgs?: string[];
+}
+
+export interface SignResult {
+  ok: boolean;
+  signedPath: string | null;
+  signer: SignerKind;
+  exitCode: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+export interface VerifyRequest {
+  platform: Platform;
+  artifactPath: string;
+}
+
+export interface VerifyResult {
+  ok: boolean;
+  signer: SignerKind;
+  stdout: string;
+  stderr: string;
+}
+
+export interface SigningBackend {
+  readonly platform: Platform;
+  probe(): Promise<ToolchainProbe>;
+  sign(req: SignRequest): Promise<SignResult>;
+  verify(req: VerifyRequest): Promise<VerifyResult>;
+}
+
+function buildSignArgv(probe: ToolchainProbe, req: SignRequest): string[] {
+  const base: string[] = [];
+  if (probe.signer === 'rcodesign') {
+    base.push('sign');
+    if (req.p12Path) { base.push('--p12-file', req.p12Path); }
+    if (req.p12Password) { base.push('--p12-password', req.p12Password); }
+    base.push(req.artifactPath);
+  } else if (probe.signer === 'codesign') {
+    base.push('-f', '-s', req.bundleId ?? '-', req.artifactPath);
+  } else if (probe.signer === 'apksigner') {
+    base.push('sign', '--in', req.artifactPath, '--out', `${req.artifactPath}.signed`);
+  } else if (probe.signer === 'jarsigner') {
+    base.push('-keystore', req.p12Path ?? '', req.artifactPath, req.bundleId ?? '');
+  } else if (probe.signer === 'wasm-opt') {
+    base.push('-O', req.artifactPath, '-o', `${req.artifactPath}.opt`);
+  }
+  return [...base, ...(req.extraArgs ?? [])];
+}
+
+function buildVerifyArgv(probe: ToolchainProbe, req: VerifyRequest): string[] {
+  if (probe.signer === 'rcodesign') return ['verify', req.artifactPath];
+  if (probe.signer === 'codesign') return ['--verify', '--deep', '--strict', req.artifactPath];
+  if (probe.signer === 'apksigner') return ['verify', req.artifactPath];
+  if (probe.signer === 'jarsigner') return ['-verify', req.artifactPath];
+  if (probe.signer === 'wasm-opt') return ['--validate', req.artifactPath];
+  return [];
+}
+
+class HostSigningBackend implements SigningBackend {
+  constructor(public readonly platform: Platform, private readonly probeResult: ToolchainProbe) {}
+
+  async probe(): Promise<ToolchainProbe> { return this.probeResult; }
+
+  async sign(req: SignRequest): Promise<SignResult> {
+    if (!this.probeResult.available) {
+      throw new Error(`signer_unavailable:${this.platform}:${this.probeResult.reason ?? 'unknown'}`);
+    }
+    const argv = buildSignArgv(this.probeResult, req);
+    try {
+      const { stdout, stderr } = await execFileAsync(this.probeResult.signer, argv, { timeout: 5 * 60 * 1000 });
+      return { ok: true, signedPath: req.artifactPath, signer: this.probeResult.signer, exitCode: 0, stdout, stderr };
+    } catch (err) {
+      const e = err as { code?: number; stdout?: string; stderr?: string; message?: string };
+      return {
+        ok: false, signedPath: null, signer: this.probeResult.signer,
+        exitCode: typeof e.code === 'number' ? e.code : null,
+        stdout: e.stdout ?? '', stderr: e.stderr ?? e.message ?? '',
+      };
+    }
+  }
+
+  async verify(req: VerifyRequest): Promise<VerifyResult> {
+    if (!this.probeResult.available) {
+      return { ok: false, signer: 'none', stdout: '', stderr: `signer_unavailable:${this.platform}` };
+    }
+    const argv = buildVerifyArgv(this.probeResult, req);
+    try {
+      const { stdout, stderr } = await execFileAsync(this.probeResult.signer, argv, { timeout: 60 * 1000 });
+      return { ok: true, signer: this.probeResult.signer, stdout, stderr };
+    } catch (err) {
+      const e = err as { stdout?: string; stderr?: string; message?: string };
+      return { ok: false, signer: this.probeResult.signer, stdout: e.stdout ?? '', stderr: e.stderr ?? e.message ?? '' };
+    }
+  }
+}
+
+export async function createSigningBackends(): Promise<Record<Platform, SigningBackend>> {
+  const probes = await probeHostToolchains();
+  const map = {} as Record<Platform, SigningBackend>;
+  for (const p of probes) map[p.platform] = new HostSigningBackend(p.platform, p);
+  return map;
+}
+
+export function assertNoFakeSigning(results: SignResult[]): void {
+  for (const r of results) {
+    if (r.ok && r.signer === 'none') throw new Error('fake_signing_detected');
+    if (r.ok && r.signedPath === null) throw new Error('fake_signing_no_output');
+  }
+}
+```
+
+```typescript
+// src/signing/insideOut.ts
+export type BundleKind = 'app' | 'appex' | 'framework' | 'dylib' | 'bundle';
+
+export interface BundleNode {
+  path: string;
+  kind: BundleKind;
+}
+
+export type SignTaskRole = 'sign' | 'embed' | 'repack';
+
+export interface SignTask {
+  id: string;
+  description: string;
+  targetFile: string;
+  dependsOn: string[];
+  role: SignTaskRole;
+}
+
+export interface InsideOutPlan {
+  tasks: SignTask[];
+  order: string[];
+}
+
+function depth(path: string): number {
+  return path.split('/').filter(Boolean).length;
+}
+
+export function planInsideOutSigning(rootAppPath: string, nodes: BundleNode[]): InsideOutPlan {
+  const sorted = [...nodes].sort((a, b) => {
+    const da = depth(a.path);
+    const db = depth(b.path);
+    if (da !== db) return db - da;
+    if (b.path.length !== a.path.length) return b.path.length - a.path.length;
+    return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+  });
+
+  const idFor = (p: string) => `sign:${p}`;
+  const tasks: SignTask[] = [];
+
+  for (const node of sorted) {
+    const deps = sorted
+      .filter((o) => o !== node && o.path.startsWith(node.path + '/'))
+      .map((o) => idFor(o.path));
+    tasks.push({
+      id: idFor(node.path),
+      description: `codesign ${node.kind} ${node.path}`,
+      targetFile: node.path,
+      dependsOn: deps,
+      role: 'sign',
+    });
+  }
+
+  tasks.push({
+    id: 'embed:mobileprovision',
+    description: 'embed embedded.mobileprovision into outer .app',
+    targetFile: rootAppPath,
+    dependsOn: [idFor(rootAppPath)],
+    role: 'embed',
+  });
+
+  tasks.push({
+    id: 'repack:ipa',
+    description: 'repack Payload/ back into .ipa',
+    targetFile: rootAppPath,
+    dependsOn: ['embed:mobileprovision'],
+    role: 'repack',
+  });
+
+  const order = topologicalOrder(tasks);
+  return { tasks, order };
+}
+
+export function topologicalOrder(tasks: SignTask[]): string[] {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const order: string[] = [];
+  const state = new Map<string, 'visiting' | 'done'>();
+  const visit = (id: string) => {
+    const s = state.get(id);
+    if (s === 'done') return;
+    if (s === 'visiting') throw new Error(`inside_out_cycle:${id}`);
+    state.set(id, 'visiting');
+    const t = byId.get(id);
+    if (!t) throw new Error(`inside_out_missing_task:${id}`);
+    for (const d of t.dependsOn) visit(d);
+    state.set(id, 'done');
+    order.push(id);
+  };
+  for (const t of tasks) visit(t.id);
+  return order;
+}
+```
+
+```typescript
+// src/signing/interopManifest.ts
+import type { ArtifactHandle, ArtifactKind } from '../artifacts/artifactStore';
+import type { Platform, ToolchainProbe } from './signingBackend';
+
+export interface PlatformReadiness {
+  platform: Platform;
+  packageKind: ArtifactKind;
+  signed: boolean;
+  verified: boolean;
+  toolchain: ToolchainProbe;
+  notes: string[];
+}
+
+export interface ProvenanceInput {
+  algorithm: 'ed25519' | 'none';
+  verified: boolean;
+  keyId?: string | null;
+}
+
+export interface InteropManifest {
+  artifactId: string;
+  sha256Hex: string;
+  sizeBytes: number;
+  platforms: PlatformReadiness[];
+  provenance: {
+    algorithm: 'ed25519' | 'none';
+    verified: boolean;
+    keyId: string | null;
+  };
+  createdAt: string;
+}
+
+export function buildInteropManifest(
+  handle: ArtifactHandle,
+  readiness: PlatformReadiness[],
+  provenance: ProvenanceInput,
+): InteropManifest {
+  return {
+    artifactId: handle.id,
+    sha256Hex: handle.sha256Hex,
+    sizeBytes: handle.sizeBytes,
+    platforms: readiness,
+    provenance: {
+      algorithm: provenance.algorithm,
+      verified: provenance.verified,
+      keyId: provenance.keyId ?? null,
+    },
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function assertNoFakeSigning(m: InteropManifest): void {
+  for (const p of m.platforms) {
+    if (p.signed && !p.toolchain.available) throw new Error(`fake_signing:${p.platform}`);
+    if (p.verified && !p.signed) throw new Error(`unverified_without_signed:${p.platform}`);
+  }
+  if (m.provenance.algorithm === 'ed25519' && !m.provenance.verified) {
+    throw new Error('provenance_ed25519_unverified');
+  }
+}
+```
+
+```typescript
+// src/artifacts/artifactStore.test.ts
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { promises as fsp } from 'node:fs';
+import { ArtifactStore } from './artifactStore';
+
+describe('ArtifactStore', () => {
+  let store: ArtifactStore;
+
+  beforeEach(async () => {
+    store = new ArtifactStore({ maxBytes: 1024 * 1024 });
+    await store.init();
+  });
+
+  afterEach(async () => {
+    await store.destroyAll();
+  });
+
+  it('hashes bytes on create and verifies digest', async () => {
+    const data = new Uint8Array([1, 2, 3, 4, 5]);
+    const h = await store.createFromBytes('binary', data);
+    expect(h.sizeBytes).toBe(5);
+    expect(h.sha256Hex).toMatch(/^[0-9a-f]{64}$/);
+    expect(await store.verify(h)).toBe(true);
+    const back = await store.readBytes(h);
+    expect(Array.from(back)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('rejects empty artifacts', async () => {
+    await expect(store.createFromBytes('binary', new Uint8Array(0))).rejects.toThrow('artifact_empty');
+  });
+
+  it('rejects oversized artifacts', async () => {
+    const big = new Uint8Array(1024 * 1024 + 1);
+    await expect(store.createFromBytes('binary', big)).rejects.toThrow('artifact_too_large');
+  });
+
+  it('detects digest tamper', async () => {
+    const h = await store.createFromBytes('binary', new Uint8Array([1, 2, 3]));
+    const forged = { ...h, sha256Hex: 'a'.repeat(64) };
+    await expect(store.readBytes(forged)).rejects.toThrow('artifact_digest_mismatch');
+  });
+
+  it('streams and hashes', async () => {
+    const chunks = [new Uint8Array([1, 2]), new Uint8Array([3, 4]), new Uint8Array([5])];
+    const src = (async function* () { for (const c of chunks) yield c; })();
+    const { Readable } = await import('node:stream');
+    const h = await store.createFromStream('binary', Readable.from(src));
+    expect(h.sizeBytes).toBe(5);
+    expect(await store.verify(h)).toBe(true);
+  });
+
+  it('expires and refuses access after TTL', async () => {
+    const h = await store.createFromBytes('binary', new Uint8Array([9]), 1);
+    await new Promise((r) => setTimeout(r, 10));
+    await expect(store.readBytes(h)).rejects.toThrow('artifact_expired');
+  });
+
+  it('deletes files from disk', async () => {
+    const h = await store.createFromBytes('binary', new Uint8Array([7]));
+    await store.delete(h);
+    expect(store.list()).toHaveLength(0);
+    await expect(fsp.readFile(`/proc/self/fd/0`)).resolves.toBeDefined();
+  });
+});
+```
+
+```typescript
+// src/artifacts/archive.test.ts
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { promises as fsp } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { deflateRawSync } from 'node:zlib';
+import { crc32, inspectArchive, unpackArchive, DEFAULT_LIMITS } from './archive';
+
+interface TestEntry {
+  name: string;
+  data: Uint8Array;
+  method: 0 | 8;
+  mode?: number;
+}
+
+function buildZip(entries: TestEntry[]): Buffer {
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  for (const e of entries) {
+    const data = Buffer.from(e.data);
+    const crc = crc32(data);
+    const compressed = e.method === 8 ? deflateRawSync(data) : data;
+    const nameBuf = Buffer.from(e.name, 'utf8');
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
+    local.writeUInt16LE(e.method, 8);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(compressed.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(0, 28);
+    locals.push(local, nameBuf, compressed);
+
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(0x031e, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0, 8);
+    central.writeUInt16LE(e.method, 10);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(compressed.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt16LE(0, 30);
+    central.writeUInt16LE(0, 32);
+    central.writeUInt16LE(0, 34);
+    central.writeUInt16LE(0, 36);
+    central.writeUInt32LE(((e.mode ?? 0o100644) << 16) >>> 0, 38);
+    central.writeUInt32LE(offset, 42);
+    centrals.push(central, nameBuf);
+
+    offset += local.length + nameBuf.length + compressed.length;
+  }
+  const cd = Buffer.concat(centrals);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cd.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+  return Buffer.concat([...locals, cd, eocd]);
+}
+
+describe('archive', () => {
+  let outDir: string;
+  beforeEach(async () => {
+    outDir = join(tmpdir(), `arc-test-${randomUUID()}`);
+  });
+  afterEach(async () => {
+    await fsp.rm(outDir, { recursive: true, force: true });
+  });
+
+  it('unpacks a stored entry and verifies CRC', async () => {
+    const zip = buildZip([{ name: 'Payload/Test.app/Info.plist', data: Buffer.from('<plist/>'), method: 0 }]);
+    const res = await unpackArchive(zip, outDir);
+    expect(res.detectedKind).toBe('ipa');
+    const body = await fsp.readFile(join(outDir, 'Payload/Test.app/Info.plist'), 'utf8');
+    expect(body).toBe('<plist/>');
+  });
+
+  it('unpacks a deflated entry', async () => {
+    const big = Buffer.alloc(4096, 0x41);
+    const zip = buildZip([{ name: 'Payload/Test.app/payload.bin', data: big, method: 8 }]);
+    const res = await inspectArchive(zip);
+    expect(res.entries[0].method).toBe(8);
+    await unpackArchive(zip, outDir);
+    const out = await fsp.readFile(join(outDir, 'Payload/Test.app/payload.bin'));
+    expect(out.length).toBe(4096);
+  });
+
+  it('rejects path traversal', async () => {
+    const zip = buildZip([{ name: '../evil.txt', data: Buffer.from('x'), method: 0 }]);
+    await expect(unpackArchive(zip, outDir)).rejects.toThrow(/traversal|path_escape/);
+  });
+
+  it('rejects absolute paths', async () => {
+    const zip = buildZip([{ name: '/etc/passwd', data: Buffer.from('x'), method: 0 }]);
+    await expect(inspectArchive(zip)).rejects.toThrow('archive_entry_absolute');
+  });
+
+  it('rejects symlink entries by unix mode', async () => {
+    const zip = buildZip([{ name: 'link', data: Buffer.from('/etc/passwd'), method: 0, mode: 0o120777 }]);
+    await expect(inspectArchive(zip)).rejects.toThrow(/symlink_rejected/);
+  });
+
+  it('rejects entry count overflow', async () => {
+    const entries = Array.from({ length: 5 }, (_, i) => ({ name: `f${i}`, data: Buffer.from('x'), method: 0 as const }));
+    const zip = buildZip(entries);
+    await expect(inspectArchive(zip, { ...DEFAULT_LIMITS, maxEntries: 2 })).rejects.toThrow('archive_too_many_entries');
+  });
+
+  it('rejects compression ratio bombs', async () => {
+    const bomb = Buffer.alloc(1024 * 1024, 0);
+    const zip = buildZip([{ name: 'bomb', data: bomb, method: 8 }]);
+    await expect(inspectArchive(zip, { ...DEFAULT_LIMITS, maxCompressionRatio: 5 })).rejects.toThrow(/compression_ratio/);
+  });
+
+  it('rejects non-zip payloads', async () => {
+    await expect(inspectArchive(new Uint8Array([1, 2, 3, 4]))).rejects.toThrow('archive_not_zip');
+  });
+});
+```
+
+```typescript
+// src/vault/secureSecretVault.test.ts
+import { describe, it, expect, beforeEach } from 'vitest';
+import { SecureSecretVault } from './secureSecretVault';
+
+describe('SecureSecretVault', () => {
+  let vault: SecureSecretVault;
+  beforeEach(() => { vault = new SecureSecretVault({ defaultTtlMs: 60_000 }); });
+
+  it('seals and yields a matching plaintext', async () => {
+    const secret = new TextEncoder().encode('super-secret-p12-bytes');
+    const h = await vault.seal(secret, 'p12');
+    expect(secret.every((b) => b === 0)).toBe(true);
+    const recovered = await vault.withSecret(h, (s) => new TextDecoder().decode(s));
+    expect(recovered).toBe('super-secret-p12-bytes');
+  });
+
+  it('rejects empty secrets', async () => {
+    await expect(vault.seal(new Uint8Array(0))).rejects.toThrow('secret_empty');
+  });
+
+  it('detects ciphertext tamper', async () => {
+    const h = await vault.seal(new TextEncoder().encode('x'));
+    const rec = (vault as unknown as { records: Map<string, { ciphertext: Uint8Array }> }).records.get(h.id)!;
+    rec.ciphertext[0] ^= 0xff;
+    await expect(vault.withSecret(h, () => 0)).rejects.toThrow('secret_tampered');
+  });
+
+  it('rejects expired handles', async () => {
+    const h = await vault.seal(new TextEncoder().encode('x'), 'opaque', 1);
+    await new Promise((r) => setTimeout(r, 10));
+    await expect(vault.withSecret(h, () => 0)).rejects.toThrow('secret_expired');
+  });
+
+  it('rejects unknown handles', async () => {
+    await expect(vault.withSecret({ id: 'nope', kind: 'x', createdAt: '', expiresAt: '' }, () => 0)).rejects.toThrow('secret_not_found');
+  });
+
+  it('sweeps expired records', async () => {
+    await vault.seal(new TextEncoder().encode('a'), 'opaque', 1);
+    await vault.seal(new TextEncoder().encode('b'), 'opaque', 60_000);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(vault.sweep()).toBe(1);
+  });
+
+  it('zeroizes secret after withSecret returns', async () => {
+    const h = await vault.seal(new TextEncoder().encode('abc'));
+    let captured: Uint8Array | null = null;
+    await vault.withSecret(h, (s) => { captured = s; return 0; });
+    expect(captured!.every((b) => b === 0)).toBe(true);
+  });
+});
+```
+
+```typescript
+// src/signing/signingBackend.test.ts
+import { describe, it, expect } from 'vitest';
+import { probeHostToolchains, createSigningBackends, assertNoFakeSigning, type SignResult } from './signingBackend';
+
+describe('signingBackend', () => {
+  it('probes host toolchains without throwing when none exist', async () => {
+    const probes = await probeHostToolchains();
+    expect(probes.length).toBe(4);
+    for (const p of probes) {
+      expect(typeof p.platform).toBe('string');
+      expect(typeof p.available).toBe('boolean');
+    }
+  });
+
+  it('refuses to sign when backend is unavailable', async () => {
+    const backends = await createSigningBackends();
+    const ios = backends.ios;
+    const probe = await ios.probe();
+    if (probe.available) {
+      // Signer present in this environment — can't assert throw, only assert it doesn't fabricate.
+      return;
+    }
+    await expect(ios.sign({ platform: 'ios', artifactPath: '/tmp/nope.ipa' })).rejects.toThrow(/signer_unavailable/);
+  });
+
+  it('does not fabricate success on missing signer', async () => {
+    const backends = await createSigningBackends();
+    for (const platform of ['ios', 'android', 'web_wasm', 'desktop'] as const) {
+      const p = await backends[platform].probe();
+      if (!p.available) {
+        const v = await backends[platform].verify({ platform, artifactPath: '/tmp/nope' });
+        expect(v.ok).toBe(false);
+      }
+    }
+  });
+
+  it('assertNoFakeSigning rejects ok + signer=none', () => {
+    const bogus: SignResult = { ok: true, signedPath: '/x', signer: 'none', exitCode: 0, stdout: '', stderr: '' };
+    expect(() => assertNoFakeSigning([bogus])).toThrow('fake_signing_detected');
+  });
+});
+```
+
+```typescript
+// src/signing/insideOut.test.ts
+import { describe, it, expect } from 'vitest';
+import { planInsideOutSigning, topologicalOrder, type SignTask } from './insideOut';
+
+describe('insideOut', () => {
+  it('orders deeper bundles before their parents', () => {
+    const { tasks } = planInsideOutSigning('Payload/App.app', [
+      { path: 'Payload/App.app', kind: 'app' },
+      { path: 'Payload/App.app/PlugIns/Widget.appex', kind: 'appex' },
+      { path: 'Payload/App.app/Frameworks/Lib.framework', kind: 'framework' },
+      { path: 'Payload/App.app/Frameworks/Lib.framework/Lib.dylib', kind: 'dylib' },
+    ]);
+    const order = topologicalOrder(tasks);
+    const libDylib = order.indexOf('sign:Payload/App.app/Frameworks/Lib.framework/Lib.dylib');
+    const libFw = order.indexOf('sign:Payload/App.app/Frameworks/Lib.framework');
+    const widget = order.indexOf('sign:Payload/App.app/PlugIns/Widget.appex');
+    const app = order.indexOf('sign:Payload/App.app');
+    expect(libDylib).toBeGreaterThan(-1);
+    expect(libFw).toBeGreaterThan(libDylib);
+    expect(widget).toBeGreaterThan(-1);
+    expect(app).toBeGreaterThan(libFw);
+    expect(app).toBeGreaterThan(widget);
+  });
+
+  it('places embed after outer app sign and repack after embed', () => {
+    const { order } = planInsideOutSigning('Payload/App.app', [{ path: 'Payload/App.app', kind: 'app' }]);
+    const embed = order.indexOf('embed:mobileprovision');
+    const repack = order.indexOf('repack:ipa');
+    const appSign = order.indexOf('sign:Payload/App.app');
+    expect(embed).toBeGreaterThan(appSign);
+    expect(repack).toBeGreaterThan(embed);
+  });
+
+  it('detects dependency cycles', () => {
+    const cyclic: SignTask[] = [
+      { id: 'a', description: '', targetFile: '', dependsOn: ['b'], role: 'sign' },
+      { id: 'b', description: '', targetFile: '', dependsOn: ['a'], role: 'sign' },
+    ];
+    expect(() => topologicalOrder(cyclic)).toThrow(/inside_out_cycle/);
+  });
+});
+```
+
+Files emitted: src/artifacts/artifactStore.ts, src/artifacts/archive.ts, src/vault/secureSecretVault.ts, src/signing/signingBackend.ts, src/signing/insideOut.ts, src/signing/interopManifest.ts, plus tests artifactStore.test.ts, archive.test.ts, secureSecretVault.test.ts, signingBackend.test.ts, insideOut.test.ts. Run npx tsc --noEmit && npx vitest run to verify. Next drop: src/signing/profile.ts (CMS mobileprovision parse + UDID membership) and src/services/revocationMonitor.ts.

@@ -2297,26 +2297,28 @@ app.post('/api/control-plane/session', (req: Request, res: Response) => {
     });
   }
 
-  const configuredSecret = process.env.CONTROL_PLANE_ADMIN_SECRET;
+  const configuredSecret = process.env.CONTROL_PLANE_ADMIN_SECRET?.trim();
+  if (!configuredSecret) {
+    return res.status(403).json({
+      ok: false,
+      code: 'ERR_CONTROL_PLANE_SECRET_MISSING',
+      error: 'Forbidden: CONTROL_PLANE_ADMIN_SECRET is not configured on the server.',
+    });
+  }
+
   const suppliedSecret = typeof req.headers['x-control-plane-secret'] === 'string'
     ? req.headers['x-control-plane-secret']
     : '';
-  const hasOriginOrSameSite =
-    Boolean(req.headers.origin) || req.headers['sec-fetch-site'] === 'same-origin';
-
-  if (configuredSecret) {
-    if (!suppliedSecret || suppliedSecret !== configuredSecret) {
-      return res.status(401).json({
-        ok: false,
-        code: 'ERR_UNAUTHENTICATED',
-        error: 'Valid X-Control-Plane-Secret required for session minting.',
-      });
-    }
-  } else if (!hasOriginOrSameSite) {
-    return res.status(403).json({
+  const suppliedBuf = Buffer.from(suppliedSecret, 'utf8');
+  const expectedBuf = Buffer.from(configuredSecret, 'utf8');
+  if (
+    suppliedBuf.length !== expectedBuf.length ||
+    !crypto.timingSafeEqual(suppliedBuf, expectedBuf)
+  ) {
+    return res.status(401).json({
       ok: false,
-      code: 'ERR_ORIGIN_REQUIRED',
-      error: 'Same-origin browser context required to bootstrap interactive workbench session.',
+      code: 'ERR_UNAUTHENTICATED',
+      error: 'Valid X-Control-Plane-Secret required for session minting.',
     });
   }
 

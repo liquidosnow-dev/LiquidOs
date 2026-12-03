@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef, useMemo } from 'react';
 import { AuditLedgerEntry, Project, ProjectFile, ModelOption, Collaborator, ModelHyperparameters, ChatMessage, ToolCall } from './types';
 import { TEMPLATES, AppTemplate } from './services/templates';
 import { useAssistantSentiment } from './hooks/useAssistantSentiment';
@@ -22,6 +22,7 @@ import {
 import {
   FileModification,
   classifyAndPlanRequest,
+  planDelegationWaves,
   runRecursiveLoop,
 } from './engine/recursiveEngine';
 import {
@@ -64,7 +65,9 @@ import {
   createSnippetArtifact,
   type ActiveSnippetArtifact,
 } from './utils/artifactPreview';
-import { FileExplorerTab } from './components/FileExplorerTab';
+const FileExplorerTab = lazy(() =>
+  import('./components/FileExplorerTab').then((m) => ({ default: m.FileExplorerTab }))
+);
 import { InteractiveTerminal } from './components/InteractiveTerminal';
 import { SandboxMetricsView } from './components/SandboxMetricsView';
 import { PublishTab } from './components/PublishTab';
@@ -75,7 +78,9 @@ import {
 } from './utils/clientEd25519Verifier';
 import { ScriptsBackupsTab } from './components/ScriptsBackupsTab';
 import { CodeEditor } from './components/CodeEditor';
-import { ArchitectureView } from './components/ArchitectureView';
+const ArchitectureView = lazy(() =>
+  import('./components/ArchitectureView').then((m) => ({ default: m.ArchitectureView }))
+);
 import { OriginNexusTab } from './components/OriginNexusTab';
 import { SettingsModal } from './components/SettingsModal';
 import { SecurityModal } from './components/SecurityModal';
@@ -88,12 +93,18 @@ import { KineticMonolithView } from './components/KineticMonolithView';
 import { SourceInventoryModal } from './components/SourceInventoryModal';
 import { ModelAllowlistModal } from './components/ModelAllowlistModal';
 import { ContractHandoffTab } from './components/ContractHandoffTab';
-import { TutorialTab } from './components/TutorialTab';
-import { TestingTab } from './components/TestingTab';
+const TutorialTab = lazy(() =>
+  import('./components/TutorialTab').then((m) => ({ default: m.TutorialTab }))
+);
+const TestingTab = lazy(() =>
+  import('./components/TestingTab').then((m) => ({ default: m.TestingTab }))
+);
 import { PlayStoreAuditView } from './components/PlayStoreAuditView';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { SystemStatus } from './components/core/SystemStatus';
-import { SpatialNavigation } from './components/core/SpatialNavigation';
+const SpatialNavigation = lazy(() =>
+  import('./components/core/SpatialNavigation').then((m) => ({ default: m.SpatialNavigation }))
+);
 import { NavigationDock } from './components/navigation/NavigationDock';
 import { LiquidBackdrop } from './components/ui/LiquidBackdrop';
 import { RealistSuiteModal } from './components/RealistSuiteModal';
@@ -1946,12 +1957,11 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
       if (routing.route === 'recursive_loop') {
         const loopController = new AbortController();
         recursiveLoopAbortRef.current = loopController;
+        const transcriptsByTaskId = new Map<string, string>();
+        const wavePlan = planDelegationWaves(routing.tasks);
         setAutonomousStatus(
-          `Routing complex request (${routing.tasks.length} step(s)) via RecursiveEngine...`
+          `Routing complex request (${routing.tasks.length} task(s) across ${wavePlan.waves.length} DAG wave(s), max width ${wavePlan.maxWaveWidth})...`
         );
-
-        const taskTranscripts: string[] = [];
-        const completedSummaries: string[] = [];
 
         const loopResult = await runRecursiveLoop({
           goal: promptText,
@@ -1960,6 +1970,14 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
           maxIterations: 4,
           autoRepairOnEvalFailure: true,
           actor: 'agent:codex_recursive',
+          delegation: {
+            enabled: true,
+            maxConcurrency: 3,
+            failurePolicy: 'fail_fast',
+            conflictPolicy: 'fail_closed',
+            maxRetries: 1,
+            retryDelayMs: 50,
+          },
           getControlPlaneState: () => controlPlaneRef.current,
           getAuthHeaders: async () => {
             await ensureControlPlaneSession();
@@ -1970,7 +1988,19 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
           onProgress: (ev) => {
             setAutonomousStatus(`[Iter ${ev.iteration}] ${ev.message}`);
           },
-          executeTask: async ({ goal, task, iteration, project: curProj, vault, signal }) => {
+          executeTask: async ({
+            goal,
+            task,
+            iteration,
+            project: curProj,
+            vault,
+            signal,
+            workerSlot,
+            waveIndex,
+            role,
+            specialistDirective,
+            upstreamSummaries,
+          }) => {
             const vectorContext = vault.lancedb.hits.slice(0, 4).map((h) => ({
               url: h.url,
               content: h.content,
@@ -1984,11 +2014,12 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
               .map((f) => `--- ${f.path} ---\n${f.content.slice(0, 2000)}`);
 
             const taskPrompt = [
-              `[RecursiveEngine Iteration ${iteration} | Task ${task.id}: ${task.title}]`,
+              `[RecursiveEngine Iteration ${iteration} | Wave ${(waveIndex ?? 0) + 1} · Worker ${(workerSlot ?? 0) + 1} · Role: ${role || 'builder'} | Task ${task.id}: ${task.title}]`,
+              specialistDirective ? `Specialist Directive: ${specialistDirective}` : null,
               `Overall Goal: ${goal}`,
               `Step Instruction: ${task.description}`,
-              completedSummaries.length > 0
-                ? `Completed Prior Steps:\n${completedSummaries.map((s) => `- ${s}`).join('\n')}`
+              upstreamSummaries && upstreamSummaries.length > 0
+                ? `Completed Upstream Dependencies:\n${upstreamSummaries.map((s) => `- [${s.role}] ${s.title}: ${s.summary}`).join('\n')}`
                 : null,
               `DuckDB Workspace Summary (${vault.duckdb.rowCount} rows): ${JSON.stringify(vault.duckdb.rows.slice(0, 6))}`,
               `Current Workspace Files: ${curProj.files.map((f) => f.path).join(', ')}`,
@@ -2024,7 +2055,10 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
             }
 
             const replyText = data?.text || `Executed ${task.title}.`;
-            taskTranscripts.push(`#### ${task.title}\n${replyText}`);
+            transcriptsByTaskId.set(
+              task.id,
+              `#### [${role || 'builder'} · W${(waveIndex ?? 0) + 1}] ${task.title}\n${replyText}`
+            );
 
             const { files: extracted } = extractFilesFromResponse(replyText);
             const modifications: FileModification[] = extracted.map((f) => ({
@@ -2037,7 +2071,6 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
             }));
 
             const stepSummary = `Completed "${task.title}" (${modifications.length} file change(s))`;
-            completedSummaries.push(stepSummary);
 
             return {
               summary: stepSummary,
@@ -2063,11 +2096,20 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
           }
         }
 
+        const orderedTranscripts = loopResult.completedTasks
+          .map((t) => transcriptsByTaskId.get(t.id))
+          .filter((entry): entry is string => Boolean(entry));
+
         const latestReceipt =
           loopResult.attestations[loopResult.attestations.length - 1]?.receipt;
+        const delMetrics = loopResult.delegationMetrics;
+        const delegationLine = delMetrics
+          ? `> **Delegation:** ${delMetrics.waveCount} wave(s) · Max Parallel ${delMetrics.maxParallelismObserved}/${delMetrics.maxConcurrencyConfigured} · Speedup ${delMetrics.parallelSpeedupRatio}x\n`
+          : '';
         const statusHeader = loopResult.success
           ? `### RecursiveEngine Autonomous Run Complete (${loopResult.totalTasksExecuted} task(s), ${loopResult.iterationsCompleted} iteration(s))\n` +
             `> **Routing:** ${routing.reason}\n` +
+            delegationLine +
             (latestReceipt
               ? `> **Ed25519 Attestation:** \`${latestReceipt.receiptId}\` · Key \`${latestReceipt.keyId}\` · Seq #${latestReceipt.linearizationSeq}\n\n`
               : '\n')
@@ -2081,8 +2123,8 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
           timestamp: Date.now(),
           content:
             statusHeader +
-            (taskTranscripts.length > 0
-              ? taskTranscripts.join('\n\n---\n\n')
+            (orderedTranscripts.length > 0
+              ? orderedTranscripts.join('\n\n---\n\n')
               : loopResult.completedTasks.map((t) => `- **${t.title}**: ${t.summary}`).join('\n')),
           toolCalls: loopResult.toolCalls,
           appliedToProject: loopResult.success && loopResult.commits.length > 0,
@@ -2470,48 +2512,50 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
       />
 
       {/* Primary Directional Spatial Command Stage (Bento Matrix + Central AI Anchor + 4 Cardinal Panels) */}
-      <SpatialNavigation
-        spatialState={spatialState}
-        setSpatialState={setSpatialState}
-        workbenchOpen={workbenchOpen}
-        onOpenWorkbench={handleOpenWorkbenchTab}
-        selectedModel={selectedModel}
-        availableModels={AVAILABLE_MODELS}
-        selectedPersona={selectedPersona}
-        onSelectPersona={setSelectedPersona}
-        isLoading={isLoading}
-        autonomousMode={autonomousMode}
-        onToggleAutonomousMode={() => setAutonomousMode((prev) => !prev)}
-        autonomousStatus={autonomousStatus}
-        onStopAutonomousLoop={() => {
-          recursiveLoopAbortRef.current?.abort('operator_stopped_loop');
-        }}
-        pendingSyncCount={pendingSyncFiles.length}
-        controlPlaneState={controlPlaneState}
-        specs={sandboxSpecs}
-        bindings={cloudflareBindings}
-        watchTestStatus={watchTestStatus}
-        project={project}
-        workspaceProjects={workspaceProjects}
-        onSelectWorkspaceProject={handleSelectWorkspaceProject}
-        onCreateWorkspaceProject={handleCreateWorkspaceProject}
-        onSubmitProjectBrief={handleSubmitProjectBrief}
-        onReviewProjectBrief={handleReviewProjectBrief}
-        messages={messages}
-        onSendMessage={handleSendMessage}
-        onApplyAllFiles={handleApplyAllFiles}
-        onRunSnippetInCanvas={handleRunInCanvas}
-        auditLedger={auditLedger}
-        externalPrompt={externalPrompt}
-        onClearExternalPrompt={() => setExternalPrompt(undefined)}
-        consoleFocusNonce={consoleFocusNonce}
-        onBumpConsoleFocus={() => setConsoleFocusNonce((n) => n + 1)}
-        onOpenSecurity={() => setIsSecurityOpen(true)}
-        onOpenModelAllowlist={() => setIsModelAllowlistOpen(true)}
-        onOpenRealistSuite={(pillar = 'realist_ai') =>
-          setRealistSuiteModal({ isOpen: true, pillar })
-        }
-      />
+      <Suspense fallback={<div className="flex-1 flex items-center justify-center text-xs text-slate-400">Initializing Spatial Stage...</div>}>
+        <SpatialNavigation
+          spatialState={spatialState}
+          setSpatialState={setSpatialState}
+          workbenchOpen={workbenchOpen}
+          onOpenWorkbench={handleOpenWorkbenchTab}
+          selectedModel={selectedModel}
+          availableModels={AVAILABLE_MODELS}
+          selectedPersona={selectedPersona}
+          onSelectPersona={setSelectedPersona}
+          isLoading={isLoading}
+          autonomousMode={autonomousMode}
+          onToggleAutonomousMode={() => setAutonomousMode((prev) => !prev)}
+          autonomousStatus={autonomousStatus}
+          onStopAutonomousLoop={() => {
+            recursiveLoopAbortRef.current?.abort('operator_stopped_loop');
+          }}
+          pendingSyncCount={pendingSyncFiles.length}
+          controlPlaneState={controlPlaneState}
+          specs={sandboxSpecs}
+          bindings={cloudflareBindings}
+          watchTestStatus={watchTestStatus}
+          project={project}
+          workspaceProjects={workspaceProjects}
+          onSelectWorkspaceProject={handleSelectWorkspaceProject}
+          onCreateWorkspaceProject={handleCreateWorkspaceProject}
+          onSubmitProjectBrief={handleSubmitProjectBrief}
+          onReviewProjectBrief={handleReviewProjectBrief}
+          messages={messages}
+          onSendMessage={handleSendMessage}
+          onApplyAllFiles={handleApplyAllFiles}
+          onRunSnippetInCanvas={handleRunInCanvas}
+          auditLedger={auditLedger}
+          externalPrompt={externalPrompt}
+          onClearExternalPrompt={() => setExternalPrompt(undefined)}
+          consoleFocusNonce={consoleFocusNonce}
+          onBumpConsoleFocus={() => setConsoleFocusNonce((n) => n + 1)}
+          onOpenSecurity={() => setIsSecurityOpen(true)}
+          onOpenModelAllowlist={() => setIsModelAllowlistOpen(true)}
+          onOpenRealistSuite={(pillar = 'realist_ai') =>
+            setRealistSuiteModal({ isOpen: true, pillar })
+          }
+        />
+      </Suspense>
 
       {/* Full Tabbed Workbench Overlay Sheet (Preview, Code, On-Device FS, Contract, Testing, Terminal, Settings, Publish, Modals) */}
       {workbenchOpen && (
@@ -2610,51 +2654,53 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
                 watchTestStatus={watchTestStatus}
                 onDeviceMode={onDeviceMount.mode}
                 renderFileExplorer={
-                  <FileExplorerTab
-                    files={project.files}
-                    activeFilePath={activeFilePath}
-                    onSelectFile={setActiveFilePath}
-                    onAddFile={handleCreateFile}
-                    onUploadFiles={handleUploadWorkspaceFiles}
-                    onDeleteFile={handleDeleteFile}
-                    onReferenceFileInChat={(path) => {
-                      setExternalPrompt(`@${path}`);
-                      setWorkbenchOpen(false);
-                      setSpatialState((prev) =>
-                        transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
-                      );
-                      setConsoleFocusNonce((n) => n + 1);
-                    }}
-                    onOpenInCodeEditor={(path) => {
-                      setActiveFilePath(path);
-                      setRightPanelTab('code');
-                    }}
-                    onDeviceCapabilities={deviceCapabilities}
-                    onDeviceMount={onDeviceMount}
-                    onDeviceDiff={onDeviceDiff}
-                    onMountNativeFolder={handleMountNativeFolder}
-                    onReconnectSavedFolder={handleReconnectSavedFolder}
-                    onConnectOpfs={handleConnectOpfsVolume}
-                    onImportFolderFiles={handleImportFolderFiles}
-                    onPushToDevice={() => handlePushToDevice()}
-                    onPullFromDevice={handlePullFromDevice}
-                    onRefreshDeviceDiff={() => {
-                      if (deviceDirHandleRef.current) {
-                        refreshDeviceTree(deviceDirHandleRef.current);
+                  <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading File Explorer...</div>}>
+                    <FileExplorerTab
+                      files={project.files}
+                      activeFilePath={activeFilePath}
+                      onSelectFile={setActiveFilePath}
+                      onAddFile={handleCreateFile}
+                      onUploadFiles={handleUploadWorkspaceFiles}
+                      onDeleteFile={handleDeleteFile}
+                      onReferenceFileInChat={(path) => {
+                        setExternalPrompt(`@${path}`);
+                        setWorkbenchOpen(false);
+                        setSpatialState((prev) =>
+                          transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
+                        );
+                        setConsoleFocusNonce((n) => n + 1);
+                      }}
+                      onOpenInCodeEditor={(path) => {
+                        setActiveFilePath(path);
+                        setRightPanelTab('code');
+                      }}
+                      onDeviceCapabilities={deviceCapabilities}
+                      onDeviceMount={onDeviceMount}
+                      onDeviceDiff={onDeviceDiff}
+                      onMountNativeFolder={handleMountNativeFolder}
+                      onReconnectSavedFolder={handleReconnectSavedFolder}
+                      onConnectOpfs={handleConnectOpfsVolume}
+                      onImportFolderFiles={handleImportFolderFiles}
+                      onPushToDevice={() => handlePushToDevice()}
+                      onPullFromDevice={handlePullFromDevice}
+                      onRefreshDeviceDiff={() => {
+                        if (deviceDirHandleRef.current) {
+                          refreshDeviceTree(deviceDirHandleRef.current);
+                        }
+                      }}
+                      onToggleDeviceAutoSync={() =>
+                        setOnDeviceMount((prev) => ({ ...prev, autoSync: !prev.autoSync }))
                       }
-                    }}
-                    onToggleDeviceAutoSync={() =>
-                      setOnDeviceMount((prev) => ({ ...prev, autoSync: !prev.autoSync }))
-                    }
-                    onDisconnectDevice={handleDisconnectDevice}
-                    controlPlaneState={controlPlaneState}
-                    onTransitionGlobalMode={handleTransitionGlobalMode}
-                    onIssuePermit={handleIssueIngestionPermit}
-                    pendingSyncFiles={pendingSyncFiles}
-                    onRetryFailedSync={handleRetryFailedDeviceSync}
-                    lastSnapshotValidation={lastSnapshotValidation}
-                    lastWatchVerification={lastWatchVerification}
-                  />
+                      onDisconnectDevice={handleDisconnectDevice}
+                      controlPlaneState={controlPlaneState}
+                      onTransitionGlobalMode={handleTransitionGlobalMode}
+                      onIssuePermit={handleIssueIngestionPermit}
+                      pendingSyncFiles={pendingSyncFiles}
+                      onRetryFailedSync={handleRetryFailedDeviceSync}
+                      lastSnapshotValidation={lastSnapshotValidation}
+                      lastWatchVerification={lastWatchVerification}
+                    />
+                  </Suspense>
                 }
                 renderContract={
                   <ContractHandoffTab
@@ -2674,21 +2720,23 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
                   />
                 }
                 renderTesting={
-                  <TestingTab
-                    projectName={project.name}
-                    onAskAiForTest={(prompt) => {
-                      setExternalPrompt(prompt);
-                      setWorkbenchOpen(false);
-                      setSpatialState((prev) =>
-                        transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
-                      );
-                      setConsoleFocusNonce((n) => n + 1);
-                    }}
-                    watchMode={watchMode}
-                    onToggleWatchMode={() => setWatchMode((w) => !w)}
-                    lastModifiedFile={lastModifiedFile}
-                    onStatusChange={setWatchTestStatus}
-                  />
+                  <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Testing Workbench...</div>}>
+                    <TestingTab
+                      projectName={project.name}
+                      onAskAiForTest={(prompt) => {
+                        setExternalPrompt(prompt);
+                        setWorkbenchOpen(false);
+                        setSpatialState((prev) =>
+                          transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
+                        );
+                        setConsoleFocusNonce((n) => n + 1);
+                      }}
+                      watchMode={watchMode}
+                      onToggleWatchMode={() => setWatchMode((w) => !w)}
+                      lastModifiedFile={lastModifiedFile}
+                      onStatusChange={setWatchTestStatus}
+                    />
+                  </Suspense>
                 }
                 renderTerminal={
                   <InteractiveTerminal
@@ -2732,17 +2780,19 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
                   />
                 }
                 renderArchitecture={
-                  <ArchitectureView
-                    project={project}
-                    controlPlaneState={controlPlaneState}
-                    ensureControlPlaneSession={ensureControlPlaneSession}
-                    buildControlPlaneHeaders={buildControlPlaneHeaders}
-                    onOsAuditEvent={(entry) => setAuditLedger((prev) => [...prev, entry])}
-                    onOpenIngressShield={() => setIsIngressShieldOpen(true)}
-                    onOpenManifest={() => setIsManifestOpen(true)}
-                    onOpenEnterpriseMcp={() => setIsEnterpriseMcpOpen(true)}
-                    onOpenKineticMonolith={() => setIsKineticMonolithOpen(true)}
-                  />
+                  <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Architecture Console...</div>}>
+                    <ArchitectureView
+                      project={project}
+                      controlPlaneState={controlPlaneState}
+                      ensureControlPlaneSession={ensureControlPlaneSession}
+                      buildControlPlaneHeaders={buildControlPlaneHeaders}
+                      onOsAuditEvent={(entry) => setAuditLedger((prev) => [...prev, entry])}
+                      onOpenIngressShield={() => setIsIngressShieldOpen(true)}
+                      onOpenManifest={() => setIsManifestOpen(true)}
+                      onOpenEnterpriseMcp={() => setIsEnterpriseMcpOpen(true)}
+                      onOpenKineticMonolith={() => setIsKineticMonolithOpen(true)}
+                    />
+                  </Suspense>
                 }
                 renderOriginNexus={
                   <OriginNexusTab
@@ -2764,17 +2814,19 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
                   />
                 }
                 renderTutorial={
-                  <TutorialTab
-                    onNavigateTab={(tab) => setRightPanelTab(tab)}
-                    onRunSamplePrompt={(prompt) => {
-                      setExternalPrompt(prompt);
-                      setWorkbenchOpen(false);
-                      setSpatialState((prev) =>
-                        transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
-                      );
-                      setConsoleFocusNonce((n) => n + 1);
-                    }}
-                  />
+                  <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Tutorial...</div>}>
+                    <TutorialTab
+                      onNavigateTab={(tab) => setRightPanelTab(tab)}
+                      onRunSamplePrompt={(prompt) => {
+                        setExternalPrompt(prompt);
+                        setWorkbenchOpen(false);
+                        setSpatialState((prev) =>
+                          transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
+                        );
+                        setConsoleFocusNonce((n) => n + 1);
+                      }}
+                    />
+                  </Suspense>
                 }
                 onSendInspectToChat={(prompt) => {
                   setExternalPrompt(prompt);
