@@ -13,6 +13,7 @@ import {
   Home,
   Activity,
   Wifi,
+  Presentation,
 } from 'lucide-react';
 import { ModelOption } from '../../types';
 import { ControlPlaneState } from '../../utils/ingestionControlPlane';
@@ -32,6 +33,8 @@ interface SystemStatusProps {
   onOpenVersionControl: () => void;
   onOpenModelAllowlist: () => void;
   onOpenSplitCanvas?: () => void;
+  isFoyerOpen?: boolean;
+  onOpenStudioFoyer?: () => void;
 }
 
 export const SystemStatus: React.FC<SystemStatusProps> = ({
@@ -48,6 +51,8 @@ export const SystemStatus: React.FC<SystemStatusProps> = ({
   onOpenVersionControl,
   onOpenModelAllowlist,
   onOpenSplitCanvas,
+  isFoyerOpen = false,
+  onOpenStudioFoyer,
 }) => {
   const [now, setNow] = useState<Date>(() => new Date());
   const [isModelMenuOpen, setIsModelMenuOpen] = useState(false);
@@ -93,7 +98,13 @@ export const SystemStatus: React.FC<SystemStatusProps> = ({
             type="button"
             onClick={onGoHome}
             className="flex items-center gap-2 text-left group cursor-pointer whitespace-nowrap shrink-0"
-            title={activeDirection === 'HOME' ? 'Liquid OS Core' : 'Return to Orbital Home'}
+            title={
+              isFoyerOpen
+                ? 'Enter Liquid OS Workspace Home'
+                : activeDirection === 'HOME'
+                ? 'Liquid OS Core'
+                : 'Return to Orbital Home'
+            }
           >
             <span
               className="w-7 h-7 rounded-full flex items-center justify-center border border-slate-200/40 bg-slate-950 shrink-0"
@@ -115,9 +126,9 @@ export const SystemStatus: React.FC<SystemStatusProps> = ({
               type="button"
               onClick={onGoHome}
               aria-label="Home Matrix"
-              title="Home Matrix"
+              title="Workspace Home Matrix"
               className={`mercury-press p-1.5 rounded-full cursor-pointer transition-colors ${
-                activeDirection === 'HOME'
+                !isFoyerOpen && activeDirection === 'HOME'
                   ? 'text-cyan-200 bg-cyan-500/15'
                   : 'text-slate-400 hover:text-slate-100'
               }`}
@@ -138,7 +149,7 @@ export const SystemStatus: React.FC<SystemStatusProps> = ({
               aria-label="System Telemetry Waveform"
               title="System Telemetry"
               className={`mercury-press p-1.5 rounded-full cursor-pointer transition-colors ${
-                activeDirection === 'NORTH'
+                !isFoyerOpen && activeDirection === 'NORTH'
                   ? 'text-emerald-300 bg-emerald-500/15'
                   : 'text-slate-400 hover:text-slate-100'
               }`}
@@ -273,8 +284,24 @@ export const SystemStatus: React.FC<SystemStatusProps> = ({
             </span>
           </button>
 
-          {/* Split Canvas, Git & Deploy */}
+          {/* Studio Foyer, Split Canvas, Git & Deploy */}
           <div className="hidden md:flex items-center gap-1 shrink-0">
+            {onOpenStudioFoyer && (
+              <button
+                type="button"
+                data-testid="topbar-studio-foyer-btn"
+                onClick={onOpenStudioFoyer}
+                title={isFoyerOpen ? 'Return to Workspace Home' : 'Open Live Presentation Studio'}
+                className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                  isFoyerOpen
+                    ? 'border-cyan-300/60 bg-cyan-500/25 text-cyan-100 shadow-[0_0_16px_-6px_rgba(34,211,238,0.65)]'
+                    : 'border-slate-300/20 bg-slate-900/65 hover:border-cyan-400/45 text-slate-200'
+                }`}
+              >
+                <Presentation className="w-3.5 h-3.5 text-cyan-300" />
+                <span className="hidden lg:inline">Studio</span>
+              </button>
+            )}
             {onOpenSplitCanvas && (
               <button
                 type="button"

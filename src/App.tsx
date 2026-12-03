@@ -9,8 +9,8 @@ import { TEMPLATES, AppTemplate } from './services/templates';
 import { useAssistantSentiment } from './hooks/useAssistantSentiment';
 import { hydrateVectorVault, similaritySearch } from './services/vectorStore';
 import { generateDeterministicEmbedding } from './services/snapshotPipeline';
-import { createCommit, rollbackToCommit, verifyCommitIntegrity } from './utils/versionControl';
-import { extractFilesFromResponse, safeEvaluateMath } from './utils/toolExecutor';
+import { createCommit, rollbackToCommit } from './utils/versionControl';
+import { extractFilesFromResponse } from './utils/toolExecutor';
 import { runCodexPuterChat } from './utils/codexToolEngine';
 import {
   DEFAULT_EDGE_RIPPLE_INTENSITY,
@@ -57,57 +57,100 @@ import {
   deleteEntryFromDirectoryHandle,
   inferLanguageFromPath,
 } from './utils/onDeviceFs';
-import { Header } from './components/Header';
-import { Sidebar } from './components/Sidebar';
-import { ChatStream } from './components/ChatStream';
-import { WorkspaceTabType, PreviewCanvas } from './components/PreviewCanvas';
+import type { WorkspaceTabType } from './components/PreviewCanvas';
 import {
   createSnippetArtifact,
   type ActiveSnippetArtifact,
 } from './utils/artifactPreview';
+const PreviewCanvas = lazy(() =>
+  import('./components/PreviewCanvas').then((m) => ({ default: m.PreviewCanvas }))
+);
 const FileExplorerTab = lazy(() =>
   import('./components/FileExplorerTab').then((m) => ({ default: m.FileExplorerTab }))
 );
-import { InteractiveTerminal } from './components/InteractiveTerminal';
-import { SandboxMetricsView } from './components/SandboxMetricsView';
-import { PublishTab } from './components/PublishTab';
+const InteractiveTerminal = lazy(() =>
+  import('./components/InteractiveTerminal').then((m) => ({ default: m.InteractiveTerminal }))
+);
+const SandboxMetricsView = lazy(() =>
+  import('./components/SandboxMetricsView').then((m) => ({ default: m.SandboxMetricsView }))
+);
+const PublishTab = lazy(() =>
+  import('./components/PublishTab').then((m) => ({ default: m.PublishTab }))
+);
 import type { PublishDeployStatus } from './components/PublishTab';
 import {
   ed25519Validator,
   type ClientSignedReceipt,
 } from './utils/clientEd25519Verifier';
-import { ScriptsBackupsTab } from './components/ScriptsBackupsTab';
-import { CodeEditor } from './components/CodeEditor';
+const ScriptsBackupsTab = lazy(() =>
+  import('./components/ScriptsBackupsTab').then((m) => ({ default: m.ScriptsBackupsTab }))
+);
+const CodeEditor = lazy(() =>
+  import('./components/CodeEditor').then((m) => ({ default: m.CodeEditor }))
+);
 const ArchitectureView = lazy(() =>
   import('./components/ArchitectureView').then((m) => ({ default: m.ArchitectureView }))
 );
-import { OriginNexusTab } from './components/OriginNexusTab';
-import { SettingsModal } from './components/SettingsModal';
-import { SecurityModal } from './components/SecurityModal';
-import { DeployModal } from './components/DeployModal';
-import { VersionControlDrawer } from './components/VersionControlDrawer';
-import { IngressShieldModal } from './components/IngressShieldModal';
-import { WayopenManifestDrawer } from './components/WayopenManifestDrawer';
-import { EnterpriseMcpModal } from './components/EnterpriseMcpModal';
-import { KineticMonolithView } from './components/KineticMonolithView';
-import { SourceInventoryModal } from './components/SourceInventoryModal';
-import { ModelAllowlistModal } from './components/ModelAllowlistModal';
-import { ContractHandoffTab } from './components/ContractHandoffTab';
+const OriginNexusTab = lazy(() =>
+  import('./components/OriginNexusTab').then((m) => ({ default: m.OriginNexusTab }))
+);
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
+);
+const SecurityModal = lazy(() =>
+  import('./components/SecurityModal').then((m) => ({ default: m.SecurityModal }))
+);
+const DeployModal = lazy(() =>
+  import('./components/DeployModal').then((m) => ({ default: m.DeployModal }))
+);
+const VersionControlDrawer = lazy(() =>
+  import('./components/VersionControlDrawer').then((m) => ({ default: m.VersionControlDrawer }))
+);
+const IngressShieldModal = lazy(() =>
+  import('./components/IngressShieldModal').then((m) => ({ default: m.IngressShieldModal }))
+);
+const WayopenManifestDrawer = lazy(() =>
+  import('./components/WayopenManifestDrawer').then((m) => ({ default: m.WayopenManifestDrawer }))
+);
+const EnterpriseMcpModal = lazy(() =>
+  import('./components/EnterpriseMcpModal').then((m) => ({ default: m.EnterpriseMcpModal }))
+);
+const KineticMonolithView = lazy(() =>
+  import('./components/KineticMonolithView').then((m) => ({ default: m.KineticMonolithView }))
+);
+const SourceInventoryModal = lazy(() =>
+  import('./components/SourceInventoryModal').then((m) => ({ default: m.SourceInventoryModal }))
+);
+const ModelAllowlistModal = lazy(() =>
+  import('./components/ModelAllowlistModal').then((m) => ({ default: m.ModelAllowlistModal }))
+);
+const ContractHandoffTab = lazy(() =>
+  import('./components/ContractHandoffTab').then((m) => ({ default: m.ContractHandoffTab }))
+);
 const TutorialTab = lazy(() =>
   import('./components/TutorialTab').then((m) => ({ default: m.TutorialTab }))
 );
 const TestingTab = lazy(() =>
   import('./components/TestingTab').then((m) => ({ default: m.TestingTab }))
 );
-import { PlayStoreAuditView } from './components/PlayStoreAuditView';
+const PlayStoreAuditView = lazy(() =>
+  import('./components/PlayStoreAuditView').then((m) => ({ default: m.PlayStoreAuditView }))
+);
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { SystemStatus } from './components/core/SystemStatus';
 const SpatialNavigation = lazy(() =>
   import('./components/core/SpatialNavigation').then((m) => ({ default: m.SpatialNavigation }))
 );
+const LivePresentationStudio = lazy(() =>
+  import('./components/presentation/LivePresentationStudio').then((m) => ({
+    default: m.LivePresentationStudio,
+  }))
+);
 import { NavigationDock } from './components/navigation/NavigationDock';
 import { LiquidBackdrop } from './components/ui/LiquidBackdrop';
-import { RealistSuiteModal } from './components/RealistSuiteModal';
+const RealistSuiteModal = lazy(() =>
+  import('./components/RealistSuiteModal').then((m) => ({ default: m.RealistSuiteModal }))
+);
 import type { EcosystemPillarId } from './utils/realistEcosystem';
 import {
   ProjectBriefStatus,
@@ -300,6 +343,7 @@ export default function App() {
     createInitialSpatialState()
   );
   const [workbenchOpen, setWorkbenchOpen] = useState<boolean>(false);
+  const [isFoyerOpen, setIsFoyerOpen] = useState<boolean>(true);
   const [consoleFocusNonce, setConsoleFocusNonce] = useState<number>(0);
   const [customProjectRecords, setCustomProjectRecords] = useState<WorkspaceProjectRecord[]>(() =>
     buildInitialWorkspaceProjects(project, TEMPLATES)
@@ -1815,6 +1859,7 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
     setActiveFilePath(filepath);
     setLastModifiedFile({ path: filepath, action: 'apply', timestamp: Date.now() });
     setRightPanelTab('split');
+    setIsFoyerOpen(false);
     setWorkbenchOpen(true);
   };
 
@@ -1904,6 +1949,7 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
       setActiveSnippet(null);
     }
     setRightPanelTab((current) => (current === 'preview' ? 'preview' : 'split'));
+    setIsFoyerOpen(false);
     setWorkbenchOpen(true);
   };
 
@@ -2301,6 +2347,7 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
   }, [customProjectRecords, project, watchTestStatus]);
 
   const handleOpenWorkbenchTab = (tab: WorkspaceTabType = 'preview') => {
+    setIsFoyerOpen(false);
     setRightPanelTab(tab);
     setWorkbenchOpen(true);
   };
@@ -2496,11 +2543,18 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
         controlPlaneState={controlPlaneState}
         activeDirection={spatialState.activeDirection}
         activeFilesCount={project.files.length}
+        isFoyerOpen={isFoyerOpen}
+        onOpenStudioFoyer={() => {
+          setWorkbenchOpen(false);
+          setIsFoyerOpen((prev) => !prev);
+        }}
         onGoHome={() => {
+          setIsFoyerOpen(false);
           setWorkbenchOpen(false);
           setSpatialState((prev) => transitionSpatialDirection(prev, 'HOME', Date.now(), 0));
         }}
         onNavigateDirection={(dir) => {
+          setIsFoyerOpen(false);
           setWorkbenchOpen(false);
           setSpatialState((prev) => transitionSpatialDirection(prev, dir, Date.now(), 0));
         }}
@@ -2511,51 +2565,70 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
         onOpenSplitCanvas={() => handleOpenWorkbenchTab('split')}
       />
 
-      {/* Primary Directional Spatial Command Stage (Bento Matrix + Central AI Anchor + 4 Cardinal Panels) */}
-      <Suspense fallback={<div className="flex-1 flex items-center justify-center text-xs text-slate-400">Initializing Spatial Stage...</div>}>
-        <SpatialNavigation
-          spatialState={spatialState}
-          setSpatialState={setSpatialState}
-          workbenchOpen={workbenchOpen}
-          onOpenWorkbench={handleOpenWorkbenchTab}
-          selectedModel={selectedModel}
-          availableModels={AVAILABLE_MODELS}
-          selectedPersona={selectedPersona}
-          onSelectPersona={setSelectedPersona}
-          isLoading={isLoading}
-          autonomousMode={autonomousMode}
-          onToggleAutonomousMode={() => setAutonomousMode((prev) => !prev)}
-          autonomousStatus={autonomousStatus}
-          onStopAutonomousLoop={() => {
-            recursiveLoopAbortRef.current?.abort('operator_stopped_loop');
-          }}
-          pendingSyncCount={pendingSyncFiles.length}
-          controlPlaneState={controlPlaneState}
-          specs={sandboxSpecs}
-          bindings={cloudflareBindings}
-          watchTestStatus={watchTestStatus}
-          project={project}
-          workspaceProjects={workspaceProjects}
-          onSelectWorkspaceProject={handleSelectWorkspaceProject}
-          onCreateWorkspaceProject={handleCreateWorkspaceProject}
-          onSubmitProjectBrief={handleSubmitProjectBrief}
-          onReviewProjectBrief={handleReviewProjectBrief}
-          messages={messages}
-          onSendMessage={handleSendMessage}
-          onApplyAllFiles={handleApplyAllFiles}
-          onRunSnippetInCanvas={handleRunInCanvas}
-          auditLedger={auditLedger}
-          externalPrompt={externalPrompt}
-          onClearExternalPrompt={() => setExternalPrompt(undefined)}
-          consoleFocusNonce={consoleFocusNonce}
-          onBumpConsoleFocus={() => setConsoleFocusNonce((n) => n + 1)}
-          onOpenSecurity={() => setIsSecurityOpen(true)}
-          onOpenModelAllowlist={() => setIsModelAllowlistOpen(true)}
-          onOpenRealistSuite={(pillar = 'realist_ai') =>
-            setRealistSuiteModal({ isOpen: true, pillar })
+      {/* Pregame Foyer (Live Presentation Studio) OR Primary Directional Spatial Command Stage */}
+      {isFoyerOpen ? (
+        <Suspense
+          fallback={
+            <div className="flex-1 flex items-center justify-center text-xs text-slate-400">
+              Initializing Live Presentation Studio...
+            </div>
           }
-        />
-      </Suspense>
+        >
+          <LivePresentationStudio
+            selectedModel={selectedModel}
+            onEnterWorkspaceHome={() => {
+              setIsFoyerOpen(false);
+              setWorkbenchOpen(false);
+              setSpatialState((prev) => transitionSpatialDirection(prev, 'HOME', Date.now(), 0));
+            }}
+          />
+        </Suspense>
+      ) : (
+        <Suspense fallback={<div className="flex-1 flex items-center justify-center text-xs text-slate-400">Initializing Spatial Stage...</div>}>
+          <SpatialNavigation
+            spatialState={spatialState}
+            setSpatialState={setSpatialState}
+            workbenchOpen={workbenchOpen}
+            onOpenWorkbench={handleOpenWorkbenchTab}
+            selectedModel={selectedModel}
+            availableModels={AVAILABLE_MODELS}
+            selectedPersona={selectedPersona}
+            onSelectPersona={setSelectedPersona}
+            isLoading={isLoading}
+            autonomousMode={autonomousMode}
+            onToggleAutonomousMode={() => setAutonomousMode((prev) => !prev)}
+            autonomousStatus={autonomousStatus}
+            onStopAutonomousLoop={() => {
+              recursiveLoopAbortRef.current?.abort('operator_stopped_loop');
+            }}
+            pendingSyncCount={pendingSyncFiles.length}
+            controlPlaneState={controlPlaneState}
+            specs={sandboxSpecs}
+            bindings={cloudflareBindings}
+            watchTestStatus={watchTestStatus}
+            project={project}
+            workspaceProjects={workspaceProjects}
+            onSelectWorkspaceProject={handleSelectWorkspaceProject}
+            onCreateWorkspaceProject={handleCreateWorkspaceProject}
+            onSubmitProjectBrief={handleSubmitProjectBrief}
+            onReviewProjectBrief={handleReviewProjectBrief}
+            messages={messages}
+            onSendMessage={handleSendMessage}
+            onApplyAllFiles={handleApplyAllFiles}
+            onRunSnippetInCanvas={handleRunInCanvas}
+            auditLedger={auditLedger}
+            externalPrompt={externalPrompt}
+            onClearExternalPrompt={() => setExternalPrompt(undefined)}
+            consoleFocusNonce={consoleFocusNonce}
+            onBumpConsoleFocus={() => setConsoleFocusNonce((n) => n + 1)}
+            onOpenSecurity={() => setIsSecurityOpen(true)}
+            onOpenModelAllowlist={() => setIsModelAllowlistOpen(true)}
+            onOpenRealistSuite={(pillar = 'realist_ai') =>
+              setRealistSuiteModal({ isOpen: true, pillar })
+            }
+          />
+        </Suspense>
+      )}
 
       {/* Full Tabbed Workbench Overlay Sheet (Preview, Code, On-Device FS, Contract, Testing, Terminal, Settings, Publish, Modals) */}
       {workbenchOpen && (
@@ -2642,201 +2715,223 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
 
           <div className="flex-1 min-h-0 flex overflow-hidden">
             <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
-              <PreviewCanvas
-                files={project.files}
-                activeFilePath={activeFilePath}
-                activeTab={rightPanelTab}
-                onChangeTab={setRightPanelTab}
-                activeSnippet={activeSnippet}
-                onClearActiveSnippet={() => setActiveSnippet(null)}
-                onApplySnippetToWorkspace={handleApplySnippetToWorkspace}
-                watchMode={watchMode}
-                watchTestStatus={watchTestStatus}
-                onDeviceMode={onDeviceMount.mode}
-                renderFileExplorer={
-                  <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading File Explorer...</div>}>
-                    <FileExplorerTab
-                      files={project.files}
-                      activeFilePath={activeFilePath}
-                      onSelectFile={setActiveFilePath}
-                      onAddFile={handleCreateFile}
-                      onUploadFiles={handleUploadWorkspaceFiles}
-                      onDeleteFile={handleDeleteFile}
-                      onReferenceFileInChat={(path) => {
-                        setExternalPrompt(`@${path}`);
-                        setWorkbenchOpen(false);
-                        setSpatialState((prev) =>
-                          transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
-                        );
-                        setConsoleFocusNonce((n) => n + 1);
-                      }}
-                      onOpenInCodeEditor={(path) => {
-                        setActiveFilePath(path);
-                        setRightPanelTab('code');
-                      }}
-                      onDeviceCapabilities={deviceCapabilities}
-                      onDeviceMount={onDeviceMount}
-                      onDeviceDiff={onDeviceDiff}
-                      onMountNativeFolder={handleMountNativeFolder}
-                      onReconnectSavedFolder={handleReconnectSavedFolder}
-                      onConnectOpfs={handleConnectOpfsVolume}
-                      onImportFolderFiles={handleImportFolderFiles}
-                      onPushToDevice={() => handlePushToDevice()}
-                      onPullFromDevice={handlePullFromDevice}
-                      onRefreshDeviceDiff={() => {
-                        if (deviceDirHandleRef.current) {
-                          refreshDeviceTree(deviceDirHandleRef.current);
+              <Suspense fallback={<div className="flex-1 flex items-center justify-center text-xs text-slate-400">Loading Workbench...</div>}>
+                <PreviewCanvas
+                  files={project.files}
+                  activeFilePath={activeFilePath}
+                  activeTab={rightPanelTab}
+                  onChangeTab={setRightPanelTab}
+                  activeSnippet={activeSnippet}
+                  onClearActiveSnippet={() => setActiveSnippet(null)}
+                  onApplySnippetToWorkspace={handleApplySnippetToWorkspace}
+                  watchMode={watchMode}
+                  watchTestStatus={watchTestStatus}
+                  onDeviceMode={onDeviceMount.mode}
+                  renderFileExplorer={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading File Explorer...</div>}>
+                      <FileExplorerTab
+                        files={project.files}
+                        activeFilePath={activeFilePath}
+                        onSelectFile={setActiveFilePath}
+                        onAddFile={handleCreateFile}
+                        onUploadFiles={handleUploadWorkspaceFiles}
+                        onDeleteFile={handleDeleteFile}
+                        onReferenceFileInChat={(path) => {
+                          setExternalPrompt(`@${path}`);
+                          setWorkbenchOpen(false);
+                          setSpatialState((prev) =>
+                            transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
+                          );
+                          setConsoleFocusNonce((n) => n + 1);
+                        }}
+                        onOpenInCodeEditor={(path) => {
+                          setActiveFilePath(path);
+                          setRightPanelTab('code');
+                        }}
+                        onDeviceCapabilities={deviceCapabilities}
+                        onDeviceMount={onDeviceMount}
+                        onDeviceDiff={onDeviceDiff}
+                        onMountNativeFolder={handleMountNativeFolder}
+                        onReconnectSavedFolder={handleReconnectSavedFolder}
+                        onConnectOpfs={handleConnectOpfsVolume}
+                        onImportFolderFiles={handleImportFolderFiles}
+                        onPushToDevice={() => handlePushToDevice()}
+                        onPullFromDevice={handlePullFromDevice}
+                        onRefreshDeviceDiff={() => {
+                          if (deviceDirHandleRef.current) {
+                            refreshDeviceTree(deviceDirHandleRef.current);
+                          }
+                        }}
+                        onToggleDeviceAutoSync={() =>
+                          setOnDeviceMount((prev) => ({ ...prev, autoSync: !prev.autoSync }))
                         }
-                      }}
-                      onToggleDeviceAutoSync={() =>
-                        setOnDeviceMount((prev) => ({ ...prev, autoSync: !prev.autoSync }))
-                      }
-                      onDisconnectDevice={handleDisconnectDevice}
-                      controlPlaneState={controlPlaneState}
-                      onTransitionGlobalMode={handleTransitionGlobalMode}
-                      onIssuePermit={handleIssueIngestionPermit}
-                      pendingSyncFiles={pendingSyncFiles}
-                      onRetryFailedSync={handleRetryFailedDeviceSync}
-                      lastSnapshotValidation={lastSnapshotValidation}
-                      lastWatchVerification={lastWatchVerification}
-                    />
-                  </Suspense>
-                }
-                renderContract={
-                  <ContractHandoffTab
-                    onNavigateTab={(tab) => setRightPanelTab(tab)}
-                  />
-                }
-                renderCodeEditor={
-                  <CodeEditor
-                    files={project.files}
-                    activeFilePath={activeFilePath}
-                    onSelectFile={setActiveFilePath}
-                    onUpdateFile={handleUpdateFile}
-                    onCreateFile={handleCreateFile}
-                    onDeleteFile={handleDeleteFile}
-                    onRunInCanvas={() => handleRunInCanvas()}
-                    collaborators={COLLABORATORS}
-                  />
-                }
-                renderTesting={
-                  <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Testing Workbench...</div>}>
-                    <TestingTab
-                      projectName={project.name}
-                      onAskAiForTest={(prompt) => {
-                        setExternalPrompt(prompt);
-                        setWorkbenchOpen(false);
-                        setSpatialState((prev) =>
-                          transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
-                        );
-                        setConsoleFocusNonce((n) => n + 1);
-                      }}
-                      watchMode={watchMode}
-                      onToggleWatchMode={() => setWatchMode((w) => !w)}
-                      lastModifiedFile={lastModifiedFile}
-                      onStatusChange={setWatchTestStatus}
-                    />
-                  </Suspense>
-                }
-                renderTerminal={
-                  <InteractiveTerminal
-                    files={project.files}
-                    specs={sandboxSpecs}
-                    bindings={cloudflareBindings}
-                  />
-                }
-                renderMetrics={
-                  <SandboxMetricsView
-                    specs={sandboxSpecs}
-                    onUpdateSpecs={setSandboxSpecs}
-                  />
-                }
-                renderPublish={
-                  <PublishTab
-                    gensparkConfig={gensparkConfig}
-                    cloudflareConfig={cloudflareAccount}
-                    githubConfig={githubRepo}
-                    bindings={cloudflareBindings}
-                    controlPlaneState={controlPlaneState}
-                    publishStatus={publishStatus}
-                    isDeploying={isPublishingDeploy}
-                    onVerifyServiceLink={handleVerifyHonoCloudflareLink}
-                    onDeployGenspark={handleDeployGenspark}
-                    onDeployCloudflare={handleDeployCloudflare}
-                    onPushGithub={handlePushGithub}
-                    onUpdateGensparkConfig={(cfg) => setGensparkConfig((prev) => ({ ...prev, ...cfg }))}
-                    onUpdateCloudflareConfig={(cfg) => setCloudflareAccount((prev) => ({ ...prev, ...cfg }))}
-                    onUpdateGithubConfig={(cfg) => setGithubRepo((prev) => ({ ...prev, ...cfg }))}
-                  />
-                }
-                renderPlayAudit={<PlayStoreAuditView />}
-                renderBackups={
-                  <ScriptsBackupsTab
-                    backups={backups}
-                    files={project.files}
-                    onCreateBackup={handleCreateBackup}
-                    onRestoreBackup={handleRestoreBackup}
-                    onDeleteBackup={handleDeleteBackup}
-                  />
-                }
-                renderArchitecture={
-                  <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Architecture Console...</div>}>
-                    <ArchitectureView
-                      project={project}
-                      controlPlaneState={controlPlaneState}
-                      ensureControlPlaneSession={ensureControlPlaneSession}
-                      buildControlPlaneHeaders={buildControlPlaneHeaders}
-                      onOsAuditEvent={(entry) => setAuditLedger((prev) => [...prev, entry])}
-                      onOpenIngressShield={() => setIsIngressShieldOpen(true)}
-                      onOpenManifest={() => setIsManifestOpen(true)}
-                      onOpenEnterpriseMcp={() => setIsEnterpriseMcpOpen(true)}
-                      onOpenKineticMonolith={() => setIsKineticMonolithOpen(true)}
-                    />
-                  </Suspense>
-                }
-                renderOriginNexus={
-                  <OriginNexusTab
-                    onRunInCanvas={handleRunInCanvas}
-                    onSendToChat={(prompt) => {
-                      setExternalPrompt(prompt);
-                      setWorkbenchOpen(false);
-                      setSpatialState((prev) =>
-                        transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
-                      );
-                      setConsoleFocusNonce((n) => n + 1);
-                    }}
-                  />
-                }
-                renderSettings={
-                  <SettingsModal
-                    settings={settings}
-                    onUpdateSettings={setSettings}
-                  />
-                }
-                renderTutorial={
-                  <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Tutorial...</div>}>
-                    <TutorialTab
-                      onNavigateTab={(tab) => setRightPanelTab(tab)}
-                      onRunSamplePrompt={(prompt) => {
-                        setExternalPrompt(prompt);
-                        setWorkbenchOpen(false);
-                        setSpatialState((prev) =>
-                          transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
-                        );
-                        setConsoleFocusNonce((n) => n + 1);
-                      }}
-                    />
-                  </Suspense>
-                }
-                onSendInspectToChat={(prompt) => {
-                  setExternalPrompt(prompt);
-                  setWorkbenchOpen(false);
-                  setSpatialState((prev) =>
-                    transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
-                  );
-                  setConsoleFocusNonce((n) => n + 1);
-                }}
-              />
+                        onDisconnectDevice={handleDisconnectDevice}
+                        controlPlaneState={controlPlaneState}
+                        onTransitionGlobalMode={handleTransitionGlobalMode}
+                        onIssuePermit={handleIssueIngestionPermit}
+                        pendingSyncFiles={pendingSyncFiles}
+                        onRetryFailedSync={handleRetryFailedDeviceSync}
+                        lastSnapshotValidation={lastSnapshotValidation}
+                        lastWatchVerification={lastWatchVerification}
+                      />
+                    </Suspense>
+                  }
+                  renderContract={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Contract Handoff...</div>}>
+                      <ContractHandoffTab
+                        onNavigateTab={(tab) => setRightPanelTab(tab)}
+                      />
+                    </Suspense>
+                  }
+                  renderCodeEditor={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Code Editor...</div>}>
+                      <CodeEditor
+                        files={project.files}
+                        activeFilePath={activeFilePath}
+                        onSelectFile={setActiveFilePath}
+                        onUpdateFile={handleUpdateFile}
+                        onCreateFile={handleCreateFile}
+                        onDeleteFile={handleDeleteFile}
+                        onRunInCanvas={() => handleRunInCanvas()}
+                        collaborators={COLLABORATORS}
+                      />
+                    </Suspense>
+                  }
+                  renderTesting={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Testing Workbench...</div>}>
+                      <TestingTab
+                        projectName={project.name}
+                        onAskAiForTest={(prompt) => {
+                          setExternalPrompt(prompt);
+                          setWorkbenchOpen(false);
+                          setSpatialState((prev) =>
+                            transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
+                          );
+                          setConsoleFocusNonce((n) => n + 1);
+                        }}
+                        watchMode={watchMode}
+                        onToggleWatchMode={() => setWatchMode((w) => !w)}
+                        lastModifiedFile={lastModifiedFile}
+                        onStatusChange={setWatchTestStatus}
+                      />
+                    </Suspense>
+                  }
+                  renderTerminal={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Terminal...</div>}>
+                      <InteractiveTerminal
+                        files={project.files}
+                        specs={sandboxSpecs}
+                        bindings={cloudflareBindings}
+                      />
+                    </Suspense>
+                  }
+                  renderMetrics={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Sandbox Metrics...</div>}>
+                      <SandboxMetricsView
+                        specs={sandboxSpecs}
+                        onUpdateSpecs={setSandboxSpecs}
+                      />
+                    </Suspense>
+                  }
+                  renderPublish={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Publish Console...</div>}>
+                      <PublishTab
+                        gensparkConfig={gensparkConfig}
+                        cloudflareConfig={cloudflareAccount}
+                        githubConfig={githubRepo}
+                        bindings={cloudflareBindings}
+                        controlPlaneState={controlPlaneState}
+                        publishStatus={publishStatus}
+                        isDeploying={isPublishingDeploy}
+                        onVerifyServiceLink={handleVerifyHonoCloudflareLink}
+                        onDeployGenspark={handleDeployGenspark}
+                        onDeployCloudflare={handleDeployCloudflare}
+                        onPushGithub={handlePushGithub}
+                        onUpdateGensparkConfig={(cfg) => setGensparkConfig((prev) => ({ ...prev, ...cfg }))}
+                        onUpdateCloudflareConfig={(cfg) => setCloudflareAccount((prev) => ({ ...prev, ...cfg }))}
+                        onUpdateGithubConfig={(cfg) => setGithubRepo((prev) => ({ ...prev, ...cfg }))}
+                      />
+                    </Suspense>
+                  }
+                  renderPlayAudit={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Play Store Audit...</div>}>
+                      <PlayStoreAuditView />
+                    </Suspense>
+                  }
+                  renderBackups={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Backups...</div>}>
+                      <ScriptsBackupsTab
+                        backups={backups}
+                        files={project.files}
+                        onCreateBackup={handleCreateBackup}
+                        onRestoreBackup={handleRestoreBackup}
+                        onDeleteBackup={handleDeleteBackup}
+                      />
+                    </Suspense>
+                  }
+                  renderArchitecture={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Architecture Console...</div>}>
+                      <ArchitectureView
+                        project={project}
+                        controlPlaneState={controlPlaneState}
+                        ensureControlPlaneSession={ensureControlPlaneSession}
+                        buildControlPlaneHeaders={buildControlPlaneHeaders}
+                        onOsAuditEvent={(entry) => setAuditLedger((prev) => [...prev, entry])}
+                        onOpenIngressShield={() => setIsIngressShieldOpen(true)}
+                        onOpenManifest={() => setIsManifestOpen(true)}
+                        onOpenEnterpriseMcp={() => setIsEnterpriseMcpOpen(true)}
+                        onOpenKineticMonolith={() => setIsKineticMonolithOpen(true)}
+                      />
+                    </Suspense>
+                  }
+                  renderOriginNexus={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Origin Nexus...</div>}>
+                      <OriginNexusTab
+                        onRunInCanvas={handleRunInCanvas}
+                        onSendToChat={(prompt) => {
+                          setExternalPrompt(prompt);
+                          setWorkbenchOpen(false);
+                          setSpatialState((prev) =>
+                            transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
+                          );
+                          setConsoleFocusNonce((n) => n + 1);
+                        }}
+                      />
+                    </Suspense>
+                  }
+                  renderSettings={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Settings...</div>}>
+                      <SettingsModal
+                        settings={settings}
+                        onUpdateSettings={setSettings}
+                      />
+                    </Suspense>
+                  }
+                  renderTutorial={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Tutorial...</div>}>
+                      <TutorialTab
+                        onNavigateTab={(tab) => setRightPanelTab(tab)}
+                        onRunSamplePrompt={(prompt) => {
+                          setExternalPrompt(prompt);
+                          setWorkbenchOpen(false);
+                          setSpatialState((prev) =>
+                            transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
+                          );
+                          setConsoleFocusNonce((n) => n + 1);
+                        }}
+                      />
+                    </Suspense>
+                  }
+                  onSendInspectToChat={(prompt) => {
+                    setExternalPrompt(prompt);
+                    setWorkbenchOpen(false);
+                    setSpatialState((prev) =>
+                      transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0)
+                    );
+                    setConsoleFocusNonce((n) => n + 1);
+                  }}
+                />
+              </Suspense>
             </div>
           </div>
         </div>
@@ -2847,7 +2942,9 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
         activeDirection={spatialState.activeDirection}
         workbenchOpen={workbenchOpen}
         workbenchTab={rightPanelTab}
+        isFoyerOpen={isFoyerOpen}
         onNavigate={(dir) => {
+          setIsFoyerOpen(false);
           setWorkbenchOpen(false);
           setSpatialState((prev) => transitionSpatialDirection(prev, dir, Date.now(), 0));
         }}
@@ -2855,6 +2952,7 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
         onOpenSettings={() => handleOpenWorkbenchTab('settings')}
         onOpenMore={() => handleOpenWorkbenchTab('architecture')}
         onActivateCentralAI={() => {
+          setIsFoyerOpen(false);
           setWorkbenchOpen(false);
           setSpatialState((prev) => transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0));
           setConsoleFocusNonce((n) => n + 1);
@@ -2862,115 +2960,155 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
       />
 
       {/* Version Control Drawer */}
-      <VersionControlDrawer
-        isOpen={isVersionControlOpen}
-        onClose={() => setIsVersionControlOpen(false)}
-        project={project}
-        onCreateCommit={handleCreateCommit}
-        onRollback={handleRollback}
-      />
+      {isVersionControlOpen && (
+        <Suspense fallback={null}>
+          <VersionControlDrawer
+            isOpen={isVersionControlOpen}
+            onClose={() => setIsVersionControlOpen(false)}
+            project={project}
+            onCreateCommit={handleCreateCommit}
+            onRollback={handleRollback}
+          />
+        </Suspense>
+      )}
 
       {/* Security & Cryptographic Modal */}
-      <SecurityModal
-        isOpen={isSecurityOpen}
-        onClose={() => setIsSecurityOpen(false)}
-      />
+      {isSecurityOpen && (
+        <Suspense fallback={null}>
+          <SecurityModal
+            isOpen={isSecurityOpen}
+            onClose={() => setIsSecurityOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Deploy Modal */}
-      <DeployModal
-        isOpen={isDeployOpen}
-        onClose={() => setIsDeployOpen(false)}
-        project={project}
-        controlPlaneState={controlPlaneState}
-        cloudflareBindings={cloudflareBindings}
-        cloudflareConfig={cloudflareAccount}
-        ensureControlPlaneSession={ensureControlPlaneSession}
-        buildControlPlaneHeaders={buildControlPlaneHeaders}
-        onDeploymentVerified={(rec) => {
-          setAuditLedger((prev) =>
-            recordControlPlaneAudit(prev, 'edge_deployment_ed25519_verified', rec.id, 'human:mercy', {
-              url: rec.url,
-              receiptId: rec.ed25519Verification?.receiptId,
-              keyId: rec.ed25519Verification?.keyId,
-            })
-          );
-        }}
-      />
+      {isDeployOpen && (
+        <Suspense fallback={null}>
+          <DeployModal
+            isOpen={isDeployOpen}
+            onClose={() => setIsDeployOpen(false)}
+            project={project}
+            controlPlaneState={controlPlaneState}
+            cloudflareBindings={cloudflareBindings}
+            cloudflareConfig={cloudflareAccount}
+            ensureControlPlaneSession={ensureControlPlaneSession}
+            buildControlPlaneHeaders={buildControlPlaneHeaders}
+            onDeploymentVerified={(rec) => {
+              setAuditLedger((prev) =>
+                recordControlPlaneAudit(prev, 'edge_deployment_ed25519_verified', rec.id, 'human:mercy', {
+                  url: rec.url,
+                  receiptId: rec.ed25519Verification?.receiptId,
+                  keyId: rec.ed25519Verification?.keyId,
+                })
+              );
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Five-Ring Ingress Shield & Entry Point Security Modal */}
-      <IngressShieldModal
-        isOpen={isIngressShieldOpen}
-        onClose={() => setIsIngressShieldOpen(false)}
-      />
+      {isIngressShieldOpen && (
+        <Suspense fallback={null}>
+          <IngressShieldModal
+            isOpen={isIngressShieldOpen}
+            onClose={() => setIsIngressShieldOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Wayopen Manifest v1.1 & 5-Stage Handoff Drawer */}
-      <WayopenManifestDrawer
-        isOpen={isManifestOpen}
-        onClose={() => setIsManifestOpen(false)}
-      />
+      {isManifestOpen && (
+        <Suspense fallback={null}>
+          <WayopenManifestDrawer
+            isOpen={isManifestOpen}
+            onClose={() => setIsManifestOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Enterprise Connectors & MCP Modal */}
-      <EnterpriseMcpModal
-        isOpen={isEnterpriseMcpOpen}
-        onClose={() => setIsEnterpriseMcpOpen(false)}
-      />
+      {isEnterpriseMcpOpen && (
+        <Suspense fallback={null}>
+          <EnterpriseMcpModal
+            isOpen={isEnterpriseMcpOpen}
+            onClose={() => setIsEnterpriseMcpOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Kinetic Monolith & On-Device Duality.SI Engine */}
-      <KineticMonolithView
-        isOpen={isKineticMonolithOpen}
-        onClose={() => setIsKineticMonolithOpen(false)}
-      />
+      {isKineticMonolithOpen && (
+        <Suspense fallback={null}>
+          <KineticMonolithView
+            isOpen={isKineticMonolithOpen}
+            onClose={() => setIsKineticMonolithOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* 42-Source Master Directory, 8-Domain Audit, Reconstructed Repo Tree & A2A 24-Test Suite */}
-      <SourceInventoryModal
-        isOpen={isSourceInventoryOpen}
-        onClose={() => setIsSourceInventoryOpen(false)}
-        onApplyFileToWorkspace={(file) => handleApplyAllFiles([file])}
-        onPreviewInCanvas={(html) => handleRunInCanvas(html, 'html', '42-sources-directory.html')}
-        onSendToConsole={(prompt) => {
-          setWorkbenchOpen(false);
-          setSpatialState((prev) => transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0));
-          setConsoleFocusNonce((n) => n + 1);
-          void handleSendMessage(prompt, selectedPersona);
-        }}
-      />
+      {isSourceInventoryOpen && (
+        <Suspense fallback={null}>
+          <SourceInventoryModal
+            isOpen={isSourceInventoryOpen}
+            onClose={() => setIsSourceInventoryOpen(false)}
+            onApplyFileToWorkspace={(file) => handleApplyAllFiles([file])}
+            onPreviewInCanvas={(html) => handleRunInCanvas(html, 'html', '42-sources-directory.html')}
+            onSendToConsole={(prompt) => {
+              setWorkbenchOpen(false);
+              setSpatialState((prev) => transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0));
+              setConsoleFocusNonce((n) => n + 1);
+              void handleSendMessage(prompt, selectedPersona);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* LiteRT-LM 13 Models Allowlist & Gemma 4 MTP Gallery */}
-      <ModelAllowlistModal
-        isOpen={isModelAllowlistOpen}
-        onClose={() => setIsModelAllowlistOpen(false)}
-        selectedModel={selectedModel.name}
-        onSelectModel={(modelName) => {
-          const match = AVAILABLE_MODELS.find(m => m.name.toLowerCase() === modelName.toLowerCase());
-          if (match) {
-            setSelectedModel(match);
-          } else {
-            setSelectedModel({
-              id: modelName.toLowerCase().replace(/[^a-z0-9]/g, '-'),
-              name: modelName,
-              provider: 'LiteRT-LM',
-              badges: ['On-Device', 'iOS'],
-              supportsTools: true,
-              supportsReasoning: true,
-              supportsVision: true,
-              supportsThinkingHigh: false,
-              description: 'LiteRT-LM on-device model deployment from model allowlist.',
-            });
-          }
-        }}
-      />
-      <RealistSuiteModal
-        isOpen={realistSuiteModal.isOpen}
-        initialPillar={realistSuiteModal.pillar}
-        onClose={() => setRealistSuiteModal((prev) => ({ ...prev, isOpen: false }))}
-        onRunInCanvas={handleRunInCanvas}
-        onSendToConsole={(prompt) => {
-          setWorkbenchOpen(false);
-          setSpatialState((prev) => transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0));
-          setConsoleFocusNonce((n) => n + 1);
-          void handleSendMessage(prompt, selectedPersona);
-        }}
-      />
+      {isModelAllowlistOpen && (
+        <Suspense fallback={null}>
+          <ModelAllowlistModal
+            isOpen={isModelAllowlistOpen}
+            onClose={() => setIsModelAllowlistOpen(false)}
+            selectedModel={selectedModel.name}
+            onSelectModel={(modelName) => {
+              const match = AVAILABLE_MODELS.find(m => m.name.toLowerCase() === modelName.toLowerCase());
+              if (match) {
+                setSelectedModel(match);
+              } else {
+                setSelectedModel({
+                  id: modelName.toLowerCase().replace(/[^a-z0-9]/g, '-'),
+                  name: modelName,
+                  provider: 'LiteRT-LM',
+                  badges: ['On-Device', 'iOS'],
+                  supportsTools: true,
+                  supportsReasoning: true,
+                  supportsVision: true,
+                  supportsThinkingHigh: false,
+                  description: 'LiteRT-LM on-device model deployment from model allowlist.',
+                });
+              }
+            }}
+          />
+        </Suspense>
+      )}
+      {realistSuiteModal.isOpen && (
+        <Suspense fallback={null}>
+          <RealistSuiteModal
+            isOpen={realistSuiteModal.isOpen}
+            initialPillar={realistSuiteModal.pillar}
+            onClose={() => setRealistSuiteModal((prev) => ({ ...prev, isOpen: false }))}
+            onRunInCanvas={handleRunInCanvas}
+            onSendToConsole={(prompt) => {
+              setWorkbenchOpen(false);
+              setSpatialState((prev) => transitionSpatialDirection(prev, 'SOUTH', Date.now(), 0));
+              setConsoleFocusNonce((n) => n + 1);
+              void handleSendMessage(prompt, selectedPersona);
+            }}
+          />
+        </Suspense>
+      )}
       <OfflineIndicator />
     </div>
   );

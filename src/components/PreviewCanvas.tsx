@@ -639,20 +639,6 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
 
             <button
               type="button"
-              onClick={() => onChangeTab('origin_nexus')}
-              className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
-                activeTab === 'origin_nexus'
-                  ? 'glass-surface-2 text-white shadow-sm font-semibold border-cyan-400/45'
-                  : 'text-slate-300 hover:text-white border border-transparent'
-              }`}
-              title="ORIGIN NEXUS (ONX-LEAD-AUDIT-001) Jira Governance & Workstream Dashboard"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
-              <span>Origin Nexus</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => onChangeTab('architecture')}
               className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
                 activeTab === 'architecture'

@@ -51,7 +51,8 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          globIgnores: ['assets/aistudio/**'],
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//],
         },
       }),
@@ -82,6 +83,30 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: 'dist',
       emptyOutDir: true,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'react-vendor',
+                test: /\/node_modules\/(react|react-dom|scheduler)\//,
+              },
+              {
+                name: 'charts-vendor',
+                test: /\/node_modules\/(recharts|d3-.*|victory-vendor|internmap|decimal\.js-light)\//,
+              },
+              {
+                name: 'icons-vendor',
+                test: /\/node_modules\/lucide-react\//,
+              },
+              {
+                name: 'prism-vendor',
+                test: /\/node_modules\/prismjs\//,
+              },
+            ],
+          },
+        },
+      },
     },
   };
 });

@@ -13,6 +13,7 @@ interface NavigationDockProps {
   activeDirection: SpatialDirection;
   workbenchOpen: boolean;
   workbenchTab: string;
+  isFoyerOpen?: boolean;
   onNavigate: (dir: SpatialDirection) => void;
   onOpenVault: () => void;
   onOpenSettings: () => void;
@@ -24,15 +25,16 @@ export const NavigationDock: React.FC<NavigationDockProps> = ({
   activeDirection,
   workbenchOpen,
   workbenchTab,
+  isFoyerOpen = false,
   onNavigate,
   onOpenVault,
   onOpenSettings,
   onOpenMore,
   onActivateCentralAI,
 }) => {
-  const isHome = !workbenchOpen && activeDirection === 'HOME';
-  const isProjects = !workbenchOpen && activeDirection === 'WEST';
-  const isTools = !workbenchOpen && activeDirection === 'EAST';
+  const isHome = !isFoyerOpen && !workbenchOpen && activeDirection === 'HOME';
+  const isProjects = !isFoyerOpen && !workbenchOpen && activeDirection === 'WEST';
+  const isTools = !isFoyerOpen && !workbenchOpen && activeDirection === 'EAST';
   const isVault = workbenchOpen && (workbenchTab === 'files' || workbenchTab === 'contract');
   const isSettings = workbenchOpen && workbenchTab === 'settings';
   const isMore = workbenchOpen && !isVault && !isSettings;
@@ -66,7 +68,7 @@ export const NavigationDock: React.FC<NavigationDockProps> = ({
 
         <button
           type="button"
-          onClick={() => onNavigate(activeDirection === 'WEST' && !workbenchOpen ? 'HOME' : 'WEST')}
+          onClick={() => onNavigate(activeDirection === 'WEST' && !workbenchOpen && !isFoyerOpen ? 'HOME' : 'WEST')}
           className={buttonCls(isProjects)}
           aria-current={isProjects ? 'page' : undefined}
         >
@@ -76,7 +78,7 @@ export const NavigationDock: React.FC<NavigationDockProps> = ({
 
         <button
           type="button"
-          onClick={() => onNavigate(activeDirection === 'EAST' && !workbenchOpen ? 'HOME' : 'EAST')}
+          onClick={() => onNavigate(activeDirection === 'EAST' && !workbenchOpen && !isFoyerOpen ? 'HOME' : 'EAST')}
           className={buttonCls(isTools)}
           aria-current={isTools ? 'page' : undefined}
         >
@@ -91,7 +93,7 @@ export const NavigationDock: React.FC<NavigationDockProps> = ({
           title="Focus Liquid AI Command Console (↓)"
           aria-label="Activate Central AI Command Console"
           className={`mercury-press relative flex items-center justify-center w-14 h-11 sm:w-20 sm:h-12 rounded-2xl border transition-all cursor-pointer ${
-            activeDirection === 'SOUTH' && !workbenchOpen
+            activeDirection === 'SOUTH' && !workbenchOpen && !isFoyerOpen
               ? 'bg-cyan-500/20 border-cyan-300/60 shadow-[0_0_26px_-4px_rgba(34,211,238,0.75)]'
               : 'bg-slate-900/90 border-slate-300/25 hover:border-cyan-400/50 shadow-[0_0_20px_-8px_rgba(34,211,238,0.45)]'
           }`}

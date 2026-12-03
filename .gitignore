@@ -29,3 +29,21 @@ firebase-applet-config.json
 firebase-blueprint.json
 firestore.rules
 *.local
+
+# Rust build artifacts
+target/
+
+# Test & coverage outputs
+.vitest/
+.vitest-coverage/
+coverage/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# TypeScript & local env
+*.tsbuildinfo
+.env
+.env.*.local

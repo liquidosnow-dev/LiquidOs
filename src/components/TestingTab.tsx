@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef, useMemo } from 'react';
 import {
   Play,
   Square,
@@ -25,7 +25,9 @@ import {
   buildModuleBreakdownFromCoverage,
   ModuleCoverageBreakdown,
 } from '../utils/testMetricsStore';
-import { TestTrendAnalytics } from './TestTrendAnalytics';
+const TestTrendAnalytics = lazy(() =>
+  import('./TestTrendAnalytics').then((m) => ({ default: m.TestTrendAnalytics }))
+);
 
 interface VitestAssertion {
   id: string;
@@ -729,16 +731,18 @@ export const TestingTab: React.FC<TestingTabProps> = ({
       </div>
 
       {/* Historical Test Trends & Pass/Fail Distribution (Recharts + Secondary Hotspot Drawer) */}
-      <TestTrendAnalytics
-        history={executionHistory}
-        liveModuleBreakdown={liveModuleBreakdown}
-        availableSuitePaths={availableFiles.map((f) => f.path)}
-        onRunSuite={(suiteFile) => {
-          setSelectedSuiteFilter(suiteFile);
-          runVitestStream(suiteFile, undefined, withCoverage, 'manual');
-        }}
-        onGenerateProgressiveGuard={handleGenerateProgressiveGuardFromDrawer}
-      />
+      <Suspense fallback={<div className="mx-4 my-2 h-24 rounded-xl glass-surface-1 flex items-center justify-center text-xs text-slate-400">Loading trend analytics...</div>}>
+        <TestTrendAnalytics
+          history={executionHistory}
+          liveModuleBreakdown={liveModuleBreakdown}
+          availableSuitePaths={availableFiles.map((f) => f.path)}
+          onRunSuite={(suiteFile) => {
+            setSelectedSuiteFilter(suiteFile);
+            runVitestStream(suiteFile, undefined, withCoverage, 'manual');
+          }}
+          onGenerateProgressiveGuard={handleGenerateProgressiveGuardFromDrawer}
+        />
+      </Suspense>
 
       {/* Main Split Workspace: Left Test-by-Test Tree | Right Inspector / V8 Map / Live Console */}
       <div className="flex-1 grid grid-cols-1 xl:grid-cols-12 min-h-[500px]">
