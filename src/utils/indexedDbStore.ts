@@ -203,6 +203,29 @@ export async function markMutationSettled(id: number): Promise<void> {
   });
 }
 
+export async function markMutationFailed(id: number): Promise<void> {
+  const db = await getSovereignDb();
+
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('outbox', 'readwrite');
+    const store = transaction.objectStore('outbox');
+    const getReq = store.get(id);
+
+    getReq.onerror = () => reject(getReq.error);
+    getReq.onsuccess = () => {
+      const record = getReq.result;
+      if (!record) {
+        resolve();
+        return;
+      }
+      record.status = 'FAILED';
+      const putReq = store.put(record);
+      putReq.onerror = () => reject(putReq.error);
+      putReq.onsuccess = () => resolve();
+    };
+  });
+}
+
 export async function clearStore(storeName: string): Promise<void> {
   const db = await getSovereignDb();
 

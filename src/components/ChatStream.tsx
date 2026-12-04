@@ -3,13 +3,11 @@ import { ChatMessage, ProjectFile } from '../types';
 import { ToolCallCard } from './ToolCallCard';
 import { CodeBlock } from './CodeBlock';
 import { extractFilesFromResponse } from '../utils/toolExecutor';
+import { useSovereignSpeech } from '../hooks/use-speech';
 import {
   applyFileMentionAtCursor,
-  createVoiceDictationController,
   detectAtMentionQuery,
-  getSpeechRecognitionCtor,
   insertTranscriptAtCursor,
-  type VoiceDictationSessionManager,
 } from '../utils/voiceDictation';
 import {
   Mic,
@@ -80,9 +78,6 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
 }) => {
   const [inputPrompt, setInputPrompt] = useState('');
   const [isRecording, setIsRecording] = useState(false);
-  const [speechSupported, setSpeechSupported] = useState(false);
-  const [interimTranscript, setInterimTranscript] = useState('');
-  const [voiceError, setVoiceError] = useState<string | null>(null);
   const [showFilePicker, setShowFilePicker] = useState(false);
   const [atFilter, setAtFilter] = useState('');
   const [highlightedFileIndex, setHighlightedFileIndex] = useState(0);
@@ -92,7 +87,6 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const filePickerItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const voiceControllerRef = useRef<VoiceDictationSessionManager | null>(null);
   const prevMessageCountRef = useRef<number>(messages.length);
 
   const { frameRef: streamFrameRef, glowHandlers: streamGlowHandlers } = useMercuryFrameGlow<HTMLDivElement>();
@@ -126,23 +120,22 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
     });
   }, []);
 
+  const {
+    isListening,
+    interimText: interimTranscript,
+    error: voiceError,
+    supported: speechSupported,
+    stopListening,
+    toggleListening,
+  } = useSovereignSpeech(appendFinalSegmentAtCursor, {
+    mode: 'mercury',
+    mercuryEndpoint: typeof window !== 'undefined' ? window.location.origin : '',
+    sessionToken: 'mercury_48hex_' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2),
+  });
+
   useEffect(() => {
-    setSpeechSupported(Boolean(getSpeechRecognitionCtor()));
-
-    const controller = createVoiceDictationController({
-      onRecordingChange: setIsRecording,
-      onInterimTranscript: setInterimTranscript,
-      onFinalTranscript: appendFinalSegmentAtCursor,
-      onError: setVoiceError,
-      onSupportChange: setSpeechSupported,
-    });
-    voiceControllerRef.current = controller;
-
-    return () => {
-      controller.destroy();
-      voiceControllerRef.current = null;
-    };
-  }, [appendFinalSegmentAtCursor]);
+    setIsRecording(isListening);
+  }, [isListening]);
 
   // Sync external prompt when passed (e.g. from Inspect mode or File Explorer)
   useEffect(() => {
@@ -173,8 +166,8 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
   }, [showFilePicker, highlightedFileIndex, matchingFiles.length]);
 
   const handleToggleVoice = useCallback(() => {
-    voiceControllerRef.current?.toggle();
-  }, []);
+    toggleListening();
+  }, [toggleListening]);
 
   const handleSaveQuickCommands = useCallback((next: QuickCommandItem[]) => {
     setQuickCommands(next);
@@ -227,13 +220,12 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
     if (e) e.preventDefault();
     if (!inputPrompt.trim() || isLoading) return;
 
-    if (voiceControllerRef.current?.isListening()) {
-      voiceControllerRef.current.stop();
+    if (isRecording) {
+      stopListening();
     }
 
     const text = inputPrompt.trim();
     setInputPrompt('');
-    setInterimTranscript('');
     setShowFilePicker(false);
     setHighlightedFileIndex(0);
     await onSendMessage(text, selectedPersona);
@@ -605,13 +597,6 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
             className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-950/60 px-3 py-1.5 text-xs text-amber-200"
           >
             <span>{voiceError}</span>
-            <button
-              type="button"
-              onClick={() => setVoiceError(null)}
-              className="text-[11px] font-mono underline hover:text-white cursor-pointer"
-            >
-              Dismiss
-            </button>
           </div>
         )}
 
