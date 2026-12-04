@@ -43,6 +43,8 @@ import {
   Database,
   Play,
   FolderPlus,
+  Gauge,
+  Presentation,
 } from 'lucide-react';
 import { runCapturePipeline } from '../workers/captureWorker';
 import { hydrateVectorVault, getVectorVaultStats } from '../services/vectorStore';
@@ -58,6 +60,8 @@ export type WorkspaceTabType =
   | 'contract'
   | 'code'
   | 'testing'
+  | 'training'
+  | 'benchmarks'
   | 'terminal'
   | 'metrics'
   | 'commits'
@@ -69,6 +73,45 @@ export type WorkspaceTabType =
   | 'settings'
   | 'tutorial';
 
+type PrimaryDomainId =
+  | 'canvas'
+  | 'files'
+  | 'terminal'
+  | 'test_train'
+  | 'system'
+  | 'publish';
+
+function getDomainForTab(tab: WorkspaceTabType): PrimaryDomainId {
+  switch (tab) {
+    case 'split':
+    case 'code':
+    case 'preview':
+      return 'canvas';
+    case 'files':
+    case 'commits':
+    case 'backups':
+      return 'files';
+    case 'terminal':
+    case 'metrics':
+      return 'terminal';
+    case 'training':
+    case 'testing':
+    case 'benchmarks':
+      return 'test_train';
+    case 'architecture':
+    case 'origin_nexus':
+    case 'contract':
+    case 'settings':
+      return 'system';
+    case 'publish':
+    case 'play_audit':
+    case 'tutorial':
+      return 'publish';
+    default:
+      return 'canvas';
+  }
+}
+
 interface PreviewCanvasProps {
   files: ProjectFile[];
   activeFilePath?: string;
@@ -77,10 +120,13 @@ interface PreviewCanvasProps {
   activeSnippet?: ActiveSnippetArtifact | null;
   onClearActiveSnippet?: () => void;
   onApplySnippetToWorkspace?: (snippet: ActiveSnippetArtifact) => void;
+  onReturnToStudioFoyer?: () => void;
   renderFileExplorer?: React.ReactNode;
   renderContract?: React.ReactNode;
   renderCodeEditor?: React.ReactNode;
   renderTesting?: React.ReactNode;
+  renderTrainingSuite?: React.ReactNode;
+  renderBenchmarks?: React.ReactNode;
   renderTerminal?: React.ReactNode;
   renderMetrics?: React.ReactNode;
   renderCommits?: React.ReactNode;
@@ -110,10 +156,13 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
   activeSnippet = null,
   onClearActiveSnippet,
   onApplySnippetToWorkspace,
+  onReturnToStudioFoyer,
   renderFileExplorer,
   renderContract,
   renderCodeEditor,
   renderTesting,
+  renderTrainingSuite,
+  renderBenchmarks,
   renderTerminal,
   renderMetrics,
   renderCommits,
@@ -134,6 +183,24 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
   const [logs, setLogs] = useState<ArtifactConsoleEntry[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
   const [isConsoleDrawerOpen, setIsConsoleDrawerOpen] = useState(true);
+
+  const activeDomain = useMemo(() => getDomainForTab(activeTab), [activeTab]);
+  const [lastSubTabByDomain, setLastSubTabByDomain] = useState<
+    Record<PrimaryDomainId, WorkspaceTabType>
+  >({
+    canvas: 'split',
+    files: 'files',
+    terminal: 'terminal',
+    test_train: 'training',
+    system: 'architecture',
+    publish: 'publish',
+  });
+
+  useEffect(() => {
+    setLastSubTabByDomain((prev) =>
+      prev[activeDomain] === activeTab ? prev : { ...prev, [activeDomain]: activeTab }
+    );
+  }, [activeDomain, activeTab]);
 
   // Resizable split-screen state (% width for Code pane on desktop)
   const [splitRatio, setSplitRatio] = useState(50);
@@ -396,414 +463,592 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
       <MercuryFrameGlow className="z-20" />
       <MercuryEdgeRipple variant="red" delaySeconds={4.8} durationSeconds={14} rx={18} className="z-20" />
 
-      {/* Top Navigation & Workspace Tabs Bar */}
-      <div className="relative z-10 flex items-center justify-between px-3 py-2 glass-surface-1 border-x-0 border-t-0 gap-2 shrink-0 overflow-x-auto scrollbar-none">
-        {/* Primary Canvas Mode Segmented Tabs (Code | Split | Preview) + Secondary Workspace Tabs */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div
-            role="tablist"
-            aria-label="Live Canvas View Modes"
-            className="flex items-center gap-1 bg-black/50 p-1 rounded-xl border border-cyan-400/25 shrink-0 whitespace-nowrap shadow-inner"
+      {/* Primary 6-Domain Navigation Bar + Contextual Stacked Sub-Tabs */}
+      <div className="relative z-10 flex flex-col shrink-0 border-b border-slate-200/10 bg-[#070b15]/90 backdrop-blur-xl">
+        {/* Row 1: 6 Primary Developer Domains + Right Sandbox Controls */}
+        <div className="flex items-center justify-between px-3 py-2 gap-3 border-b border-slate-200/10 overflow-x-auto scrollbar-none">
+          <nav
+            aria-label="Primary Workbench Domains"
+            className="flex items-center gap-1 shrink-0 whitespace-nowrap"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'code'}
-              data-testid="tab-code"
-              onClick={() => onChangeTab('code')}
-              className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
-                activeTab === 'code'
-                  ? 'bg-cyan-500/20 text-cyan-100 shadow-sm font-semibold border border-cyan-400/45'
-                  : 'text-slate-300 hover:text-white border border-transparent'
-              }`}
-            >
-              <Code className="w-3.5 h-3.5" />
-              <span>Code</span>
-            </button>
+            {(
+              [
+                {
+                  id: 'canvas' as const,
+                  label: 'Canvas',
+                  icon: Columns2,
+                  title: 'Live Split Editor, Code Editor & Isolated Preview',
+                },
+                {
+                  id: 'files' as const,
+                  label: 'Files',
+                  icon: HardDrive,
+                  title: 'Master File Tree, On-Device FS & Archive Backups',
+                },
+                {
+                  id: 'terminal' as const,
+                  label: 'Terminal',
+                  icon: Terminal,
+                  title: 'Interactive Linux Shell & Live Hardware Metrics',
+                },
+                {
+                  id: 'test_train' as const,
+                  label: 'Test & Train',
+                  icon: FlaskConical,
+                  title: 'Concept Training Suite, Vitest Runner & Live Benchmarks',
+                },
+                {
+                  id: 'system' as const,
+                  label: 'System',
+                  icon: Cpu,
+                  title: 'Architecture, Origin Nexus, JCS Contract & Model Settings',
+                },
+                {
+                  id: 'publish' as const,
+                  label: 'Publish',
+                  icon: Globe,
+                  title: 'Cloudflare/Genspark Shipping, Play Audit & Walkthrough',
+                },
+              ] as const
+            ).map((domain) => {
+              const Icon = domain.icon;
+              const isSelected = activeDomain === domain.id;
+              return (
+                <button
+                  key={domain.id}
+                  type="button"
+                  onClick={() => onChangeTab(lastSubTabByDomain[domain.id])}
+                  title={domain.title}
+                  aria-current={isSelected ? 'page' : undefined}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-display font-medium cursor-pointer whitespace-nowrap border transition-colors ${
+                    isSelected
+                      ? 'bg-white/[0.08] border-cyan-400/45 text-white shadow-[inset_0_-2px_0_rgba(34,211,238,0.8)]'
+                      : 'bg-transparent border-transparent text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]'
+                  }`}
+                >
+                  <Icon
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      isSelected ? 'text-cyan-300' : 'text-slate-400'
+                    }`}
+                  />
+                  <span>{domain.label}</span>
+                  {domain.id === 'files' &&
+                    (onDeviceMode === 'native' || onDeviceMode === 'opfs') && (
+                      <span className="text-[10px] font-mono text-emerald-300">
+                        · {onDeviceMode === 'native' ? 'Host' : 'OPFS'}
+                      </span>
+                    )}
+                  {domain.id === 'test_train' &&
+                    (watchTestStatus?.isRunning ? (
+                      <span className="text-[11px] font-mono tabular-nums text-cyan-200">
+                        · Run
+                      </span>
+                    ) : watchTestStatus && watchTestStatus.total > 0 && watchMode ? (
+                      <span
+                        className={`text-[11px] font-mono tabular-nums ${
+                          watchTestStatus.failed > 0 ? 'text-rose-300' : 'text-emerald-300'
+                        }`}
+                      >
+                        · {watchTestStatus.passed}/{watchTestStatus.total}
+                      </span>
+                    ) : null)}
+                </button>
+              );
+            })}
+          </nav>
 
-            <MercuryTooltip content="Split-screen live code editor and isolated artifact sandbox" placement="bottom">
+          {/* Route Bar on Wide Screens when Preview/Split Active */}
+          {isLivePreviewVisible && (
+            <div className="flex-1 max-w-xs hidden 2xl:flex items-center gap-1.5 bg-black/40 border border-slate-200/10 rounded-lg px-2.5 py-1 text-xs font-mono text-slate-300">
+              <span className="text-[10px] text-cyan-300 uppercase shrink-0">
+                {runtimeInfo.kind}
+              </span>
+              <span className="text-slate-600" aria-hidden="true">·</span>
+              <input
+                type="text"
+                aria-label="Preview sandbox route"
+                value={currentRoute}
+                onChange={(e) => setCurrentRoute(e.target.value)}
+                className="bg-transparent text-cyan-300 focus:outline-none w-full"
+                title={`Active entry: ${runtimeInfo.entryPath}`}
+              />
+            </div>
+          )}
+
+          {/* Utility Controls (Right Cluster) */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isLivePreviewVisible && (
+              <>
+                <MercuryTooltip content="Inspect preview elements inside the isolated iframe" placement="bottom">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsInspectMode((prev) => !prev);
+                      if (isVisualEditMode) setIsVisualEditMode(false);
+                    }}
+                    className={`mercury-press flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium cursor-pointer border whitespace-nowrap ${
+                      isInspectMode
+                        ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200 font-semibold'
+                        : 'bg-black/30 border-slate-200/10 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Inspect</span>
+                  </button>
+                </MercuryTooltip>
+
+                <MercuryTooltip content="Open live visual accent and spacing controls" placement="bottom">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsVisualEditMode((prev) => !prev);
+                      if (isInspectMode) setIsInspectMode(false);
+                    }}
+                    className={`mercury-press flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium cursor-pointer border whitespace-nowrap ${
+                      isVisualEditMode
+                        ? 'bg-amber-500/20 border-amber-400/50 text-amber-200 font-semibold'
+                        : 'bg-black/30 border-slate-200/10 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Visual Edit</span>
+                  </button>
+                </MercuryTooltip>
+
+                <div className="flex items-center gap-0.5 bg-black/35 p-0.5 rounded-lg border border-slate-200/10">
+                  <MercuryTooltip content="Desktop viewport (full width)" placement="bottom">
+                    <button
+                      type="button"
+                      onClick={() => setViewport('desktop')}
+                      aria-label="Desktop 1440px viewport"
+                      className={`mercury-press p-1.5 rounded-md cursor-pointer ${
+                        viewport === 'desktop' ? 'bg-white/15 text-cyan-300' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <Monitor className="w-3.5 h-3.5" />
+                    </button>
+                  </MercuryTooltip>
+                  <MercuryTooltip content="Tablet viewport (768px)" placement="bottom">
+                    <button
+                      type="button"
+                      onClick={() => setViewport('tablet')}
+                      aria-label="Tablet 768px viewport"
+                      className={`mercury-press p-1.5 rounded-md cursor-pointer ${
+                        viewport === 'tablet' ? 'bg-white/15 text-cyan-300' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <Tablet className="w-3.5 h-3.5" />
+                    </button>
+                  </MercuryTooltip>
+                  <MercuryTooltip content="Mobile viewport (375px)" placement="bottom">
+                    <button
+                      type="button"
+                      onClick={() => setViewport('mobile')}
+                      aria-label="Mobile 375px viewport"
+                      className={`mercury-press p-1.5 rounded-md cursor-pointer ${
+                        viewport === 'mobile' ? 'bg-white/15 text-cyan-300' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <Smartphone className="w-3.5 h-3.5" />
+                    </button>
+                  </MercuryTooltip>
+                </div>
+
+                <MercuryTooltip content="Capture & index live preview snapshot into local Vector Vault" placement="bottom">
+                  <button
+                    type="button"
+                    data-testid="vectorize-snapshot-btn"
+                    onClick={captureCurrentPreviewSnapshot}
+                    disabled={isVectorizing}
+                    className="mercury-press hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg bg-black/30 hover:bg-white/10 text-cyan-300 border border-slate-200/10 text-xs font-mono tabular-nums cursor-pointer whitespace-nowrap"
+                  >
+                    <Database className="w-3.5 h-3.5" />
+                    <span>{isVectorizing ? 'Indexing...' : `Vec · ${vectorChunkCount}`}</span>
+                  </button>
+                </MercuryTooltip>
+              </>
+            )}
+
+            <MercuryTooltip content="Reload isolated preview sandbox" placement="bottom">
               <button
                 type="button"
-                role="tab"
-                aria-selected={activeTab === 'split'}
-                data-testid="tab-split"
-                onClick={() => onChangeTab('split')}
-                className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
-                  activeTab === 'split'
-                    ? 'bg-cyan-500/20 text-cyan-100 shadow-sm font-semibold border border-cyan-400/45'
-                    : 'text-slate-300 hover:text-white border border-transparent'
-                }`}
+                onClick={handleReload}
+                aria-label="Reload preview frame"
+                className="mercury-press p-1.5 rounded-lg bg-black/30 hover:bg-white/10 text-slate-300 hover:text-white border border-slate-200/10 cursor-pointer"
               >
-                <Columns2 className="w-3.5 h-3.5" />
-                <span>Split</span>
+                <RotateCcw className="w-3.5 h-3.5" />
               </button>
             </MercuryTooltip>
 
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'preview'}
-              data-testid="tab-preview"
-              onClick={() => onChangeTab('preview')}
-              className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
-                activeTab === 'preview'
-                  ? 'bg-cyan-500/20 text-cyan-100 shadow-sm font-semibold border border-cyan-400/45'
-                  : 'text-slate-300 hover:text-white border border-transparent'
-              }`}
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span>Preview</span>
-            </button>
-          </div>
+            <MercuryTooltip content="Download standalone HTML bundle" placement="bottom">
+              <button
+                type="button"
+                onClick={handleDownloadStandaloneHtml}
+                aria-label="Download standalone sandbox HTML"
+                className="mercury-press p-1.5 rounded-lg bg-black/30 hover:bg-white/10 text-slate-300 hover:text-white border border-slate-200/10 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+              </button>
+            </MercuryTooltip>
 
-          <div className="flex items-center gap-1 bg-black/35 p-1 rounded-xl border border-white/15 shrink-0 whitespace-nowrap">
-            <button
-              type="button"
-              onClick={() => onChangeTab('files')}
-              className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
-                activeTab === 'files'
-                  ? 'glass-surface-2 text-white shadow-sm font-semibold border-slate-200/35'
-                  : 'text-slate-300 hover:text-white border border-transparent'
-              }`}
-              title="Master File Tree Showcase (/home/user/webapp) & On-Device FS"
-            >
-              <HardDrive className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Files</span>
-              {(onDeviceMode === 'native' || onDeviceMode === 'opfs') && (
-                <span
-                  className={`text-[10px] font-mono ${
-                    activeTab === 'files' ? 'text-emerald-100' : 'text-emerald-400'
-                  }`}
-                >
-                  · {onDeviceMode === 'native' ? 'Host' : 'OPFS'}
-                </span>
-              )}
-            </button>
+            <MercuryTooltip content="Toggle sandbox console log viewer and JS REPL" placement="bottom">
+              <button
+                type="button"
+                data-testid="console-drawer-toggle"
+                onClick={() => setIsConsoleDrawerOpen((prev) => !prev)}
+                className={`mercury-press flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono tabular-nums border cursor-pointer whitespace-nowrap ${
+                  logCounts.error > 0
+                    ? 'bg-rose-950/60 border-rose-500/45 text-rose-200'
+                    : isConsoleDrawerOpen
+                    ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200'
+                    : 'bg-black/30 border-slate-200/10 text-slate-300 hover:text-white'
+                }`}
+              >
+                <Terminal className="w-3.5 h-3.5" />
+                <span>Logs ({logs.length})</span>
+              </button>
+            </MercuryTooltip>
 
-            <button
-              type="button"
-              onClick={() => onChangeTab('contract')}
-              className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
-                activeTab === 'contract'
-                  ? 'glass-surface-2 text-white shadow-sm font-semibold border-slate-200/35'
-                  : 'text-slate-300 hover:text-white border border-transparent'
-              }`}
-              title="AN-EVC-001 Cross-Runtime Canonicalization & Authority Boundary"
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Contract</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onChangeTab('testing')}
-              className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
-                activeTab === 'testing'
-                  ? 'glass-surface-2 text-white shadow-sm font-semibold border-slate-200/35'
-                  : 'text-slate-300 hover:text-white border border-transparent'
-              }`}
-              title="Live Vitest Unit Runner & V8 Coverage Analysis"
-            >
-              <FlaskConical className="w-3.5 h-3.5" />
-              <span>Testing</span>
-              {watchTestStatus?.isRunning ? (
-                <span className="text-[11px] font-mono tabular-nums text-cyan-200">
-                  · Running
-                </span>
-              ) : watchTestStatus && watchTestStatus.total > 0 && watchMode ? (
-                <span
-                  className={`text-[11px] font-mono tabular-nums ${
-                    watchTestStatus.failed > 0
-                      ? 'text-rose-200'
-                      : activeTab === 'testing'
-                      ? 'text-emerald-100'
-                      : 'text-emerald-400'
-                  }`}
-                >
-                  · {watchTestStatus.passed}/{watchTestStatus.total}
-                </span>
-              ) : null}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onChangeTab('terminal')}
-              className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
-                activeTab === 'terminal'
-                  ? 'glass-surface-2 text-white shadow-sm font-semibold border-slate-200/35'
-                  : 'text-slate-300 hover:text-white border border-transparent'
-              }`}
-              title="Interactive Linux Shell"
-            >
-              <Terminal className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Terminal</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onChangeTab('metrics')}
-              className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
-                activeTab === 'metrics'
-                  ? 'glass-surface-2 text-white shadow-sm font-semibold border-slate-200/35'
-                  : 'text-slate-300 hover:text-white border border-transparent'
-              }`}
-              title="Real-Time CPU/GPU & RAM Telemetry"
-            >
-              <Activity className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Metrics</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onChangeTab('settings')}
-              className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
-                activeTab === 'settings'
-                  ? 'glass-surface-2 text-white shadow-sm font-semibold border-slate-200/35'
-                  : 'text-slate-300 hover:text-white border border-transparent'
-              }`}
-              title="Apollo Model Hyperparameters & LiteRT Edge"
-            >
-              <Sliders className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">Settings</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onChangeTab('publish')}
-              className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
-                activeTab === 'publish'
-                  ? 'glass-surface-2 text-white shadow-sm font-semibold border-slate-200/35'
-                  : 'text-slate-300 hover:text-white border border-transparent'
-              }`}
-              title="Genspark Hosting, Cloudflare, GitHub & Play Store"
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>Publish</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onChangeTab('play_audit')}
-              className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
-                activeTab === 'play_audit'
-                  ? 'glass-surface-2 text-white shadow-sm font-semibold border-slate-200/35'
-                  : 'text-slate-300 hover:text-white border border-transparent'
-              }`}
-              title="Google Play Store Readiness & Full-Scale Audit"
-            >
-              <Smartphone className="w-3.5 h-3.5" />
-              <span>Play Audit</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onChangeTab('backups')}
-              className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
-                activeTab === 'backups'
-                  ? 'glass-surface-2 text-white shadow-sm font-semibold border-slate-200/35'
-                  : 'text-slate-300 hover:text-white border border-transparent'
-              }`}
-              title="Scripts & Downloadable Archives"
-            >
-              <Archive className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">Backups</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onChangeTab('tutorial')}
-              className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
-                activeTab === 'tutorial'
-                  ? 'glass-surface-2 text-white shadow-sm font-semibold border-slate-200/35'
-                  : 'text-slate-300 hover:text-white border border-transparent'
-              }`}
-              title="Handoff Walkthrough Guide"
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Tutorial</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onChangeTab('origin_nexus')}
-              className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
-                activeTab === 'origin_nexus'
-                  ? 'glass-surface-2 text-white shadow-sm font-semibold border-cyan-400/45'
-                  : 'text-slate-300 hover:text-white border border-transparent'
-              }`}
-              title="ORIGIN NEXUS (ONX-LEAD-AUDIT-001) Jira Governance & Workstream Dashboard"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
-              <span>Origin Nexus</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onChangeTab('architecture')}
-              className={`mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap ${
-                activeTab === 'architecture'
-                  ? 'glass-surface-2 text-white shadow-sm font-semibold border-slate-200/35'
-                  : 'text-slate-300 hover:text-white border border-transparent'
-              }`}
-              title="LiquidOS Pi Pipeline & Vault Architecture"
-            >
-              <Cpu className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">Architecture</span>
-            </button>
+            <MercuryTooltip content="Open Model Hyperparameters & LiteRT Edge Settings" placement="bottom">
+              <button
+                type="button"
+                onClick={() => onChangeTab('settings')}
+                aria-label="Open Settings"
+                className={`mercury-press p-1.5 rounded-lg border cursor-pointer ${
+                  activeTab === 'settings'
+                    ? 'bg-cyan-500/20 border-cyan-400/45 text-cyan-200'
+                    : 'bg-black/30 border-slate-200/10 text-slate-400 hover:text-white'
+                }`}
+              >
+                <Sliders className="w-3.5 h-3.5" />
+              </button>
+            </MercuryTooltip>
           </div>
         </div>
 
-        {/* Route / Address Bar (Shown in preview / split mode on wide screens) */}
-        {isLivePreviewVisible && (
-          <div className="flex-1 max-w-xs hidden 2xl:flex items-center gap-1.5 bg-black/35 border border-white/15 rounded-xl px-2.5 py-1 text-xs font-mono text-slate-300">
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 uppercase shrink-0">
-              {runtimeInfo.kind}
-            </span>
-            <input
-              type="text"
-              aria-label="Preview sandbox route"
-              value={currentRoute}
-              onChange={(e) => setCurrentRoute(e.target.value)}
-              className="bg-transparent text-cyan-300 focus:outline-none w-full"
-              title={`Active entry: ${runtimeInfo.entryPath}`}
-            />
+        {/* Row 2: Stacked Contextual Domain Sub-Tabs */}
+        <div
+          role="tablist"
+          aria-label="Domain Sub-Views"
+          className="flex items-center justify-between px-3 py-1.5 bg-[#050811]/80 gap-2 overflow-x-auto scrollbar-none"
+        >
+          <div className="flex items-center gap-1 shrink-0 whitespace-nowrap">
+            {activeDomain === 'canvas' && (
+              <>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'split'}
+                  data-testid="tab-split"
+                  onClick={() => onChangeTab('split')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'split'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Columns2 className="w-3.5 h-3.5" />
+                  <span>Split</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'code'}
+                  data-testid="tab-code"
+                  onClick={() => onChangeTab('code')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'code'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Code className="w-3.5 h-3.5" />
+                  <span>Code</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'preview'}
+                  data-testid="tab-preview"
+                  onClick={() => onChangeTab('preview')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'preview'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Preview</span>
+                </button>
+                {onReturnToStudioFoyer && (
+                  <button
+                    type="button"
+                    onClick={onReturnToStudioFoyer}
+                    className="mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border border-transparent text-slate-400 hover:text-cyan-200 cursor-pointer whitespace-nowrap"
+                  >
+                    <Presentation className="w-3.5 h-3.5" />
+                    <span>Studio Foyer</span>
+                  </button>
+                )}
+              </>
+            )}
+
+            {activeDomain === 'files' && (
+              <>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'files'}
+                  onClick={() => onChangeTab('files')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'files'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <HardDrive className="w-3.5 h-3.5" />
+                  <span>Workspace &amp; On-Device FS</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'backups'}
+                  onClick={() => onChangeTab('backups')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'backups'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Archive className="w-3.5 h-3.5" />
+                  <span>Scripts &amp; Backups</span>
+                </button>
+                {renderCommits && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'commits'}
+                    onClick={() => onChangeTab('commits')}
+                    className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                      activeTab === 'commits'
+                        ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                        : 'border-transparent text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <span>Commits</span>
+                  </button>
+                )}
+              </>
+            )}
+
+            {activeDomain === 'terminal' && (
+              <>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'terminal'}
+                  onClick={() => onChangeTab('terminal')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'terminal'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Terminal className="w-3.5 h-3.5" />
+                  <span>Linux Shell</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'metrics'}
+                  onClick={() => onChangeTab('metrics')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'metrics'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Activity className="w-3.5 h-3.5" />
+                  <span>Hardware Metrics</span>
+                </button>
+              </>
+            )}
+
+            {activeDomain === 'test_train' && (
+              <>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'training'}
+                  data-testid="tab-training"
+                  onClick={() => onChangeTab('training')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'training'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Training Suite</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'testing'}
+                  data-testid="tab-testing"
+                  onClick={() => onChangeTab('testing')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'testing'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <FlaskConical className="w-3.5 h-3.5" />
+                  <span>Vitest Runner</span>
+                  {watchTestStatus?.isRunning ? (
+                    <span className="text-[11px] font-mono tabular-nums text-cyan-200">
+                      · Running
+                    </span>
+                  ) : watchTestStatus && watchTestStatus.total > 0 && watchMode ? (
+                    <span
+                      className={`text-[11px] font-mono tabular-nums ${
+                        watchTestStatus.failed > 0 ? 'text-rose-200' : 'text-emerald-300'
+                      }`}
+                    >
+                      · {watchTestStatus.passed}/{watchTestStatus.total}
+                    </span>
+                  ) : null}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'benchmarks'}
+                  data-testid="tab-benchmarks"
+                  onClick={() => onChangeTab('benchmarks')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'benchmarks'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Gauge className="w-3.5 h-3.5" />
+                  <span>Live Benchmarks</span>
+                </button>
+              </>
+            )}
+
+            {activeDomain === 'system' && (
+              <>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'architecture'}
+                  onClick={() => onChangeTab('architecture')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'architecture'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Cpu className="w-3.5 h-3.5" />
+                  <span>Architecture</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'origin_nexus'}
+                  onClick={() => onChangeTab('origin_nexus')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'origin_nexus'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Origin Nexus</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'contract'}
+                  onClick={() => onChangeTab('contract')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'contract'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Contract</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'settings'}
+                  onClick={() => onChangeTab('settings')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'settings'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Sliders className="w-3.5 h-3.5" />
+                  <span>Model Settings</span>
+                </button>
+              </>
+            )}
+
+            {activeDomain === 'publish' && (
+              <>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'publish'}
+                  onClick={() => onChangeTab('publish')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'publish'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>Cloud &amp; Hosting</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'play_audit'}
+                  onClick={() => onChangeTab('play_audit')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'play_audit'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Smartphone className="w-3.5 h-3.5" />
+                  <span>Play Audit</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'tutorial'}
+                  onClick={() => onChangeTab('tutorial')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'tutorial'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Tutorial</span>
+                </button>
+              </>
+            )}
           </div>
-        )}
 
-        {/* Viewport, Inspect, Export & Console Controls */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          {isLivePreviewVisible && (
-            <>
-              <MercuryTooltip content="Inspect preview elements inside the isolated iframe" placement="bottom">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsInspectMode((prev) => !prev);
-                    if (isVisualEditMode) setIsVisualEditMode(false);
-                  }}
-                  className={`mercury-press flex items-center gap-1 px-2 py-1 rounded-xl text-xs font-medium cursor-pointer border whitespace-nowrap ${
-                    isInspectMode
-                      ? 'glass-surface-2 border-cyan-400/50 text-cyan-200 font-bold shadow-sm'
-                      : 'bg-black/35 border-white/15 text-slate-300 hover:text-white'
-                  }`}
-                >
-                  <Search className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Inspect</span>
-                </button>
-              </MercuryTooltip>
-
-              <MercuryTooltip content="Open live visual accent and spacing controls" placement="bottom">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsVisualEditMode((prev) => !prev);
-                    if (isInspectMode) setIsInspectMode(false);
-                  }}
-                  className={`mercury-press flex items-center gap-1 px-2 py-1 rounded-xl text-xs font-medium cursor-pointer border whitespace-nowrap ${
-                    isVisualEditMode
-                      ? 'bg-amber-500/20 border-amber-400/50 text-amber-200 font-bold shadow-sm'
-                      : 'bg-black/35 border-white/15 text-slate-300 hover:text-white'
-                  }`}
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Visual Edit</span>
-                </button>
-              </MercuryTooltip>
-
-              {/* Viewport switcher */}
-              <div className="flex items-center gap-1 bg-black/35 p-1 rounded-xl border border-white/15">
-                <MercuryTooltip content="Desktop viewport (full width)" placement="bottom">
-                  <button
-                    type="button"
-                    onClick={() => setViewport('desktop')}
-                    aria-label="Desktop 1440px viewport"
-                    className={`mercury-press p-1.5 rounded-lg cursor-pointer ${
-                      viewport === 'desktop' ? 'bg-white/15 text-cyan-300' : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    <Monitor className="w-3.5 h-3.5" />
-                  </button>
-                </MercuryTooltip>
-                <MercuryTooltip content="Tablet viewport (768px)" placement="bottom">
-                  <button
-                    type="button"
-                    onClick={() => setViewport('tablet')}
-                    aria-label="Tablet 768px viewport"
-                    className={`mercury-press p-1.5 rounded-lg cursor-pointer ${
-                      viewport === 'tablet' ? 'bg-white/15 text-cyan-300' : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    <Tablet className="w-3.5 h-3.5" />
-                  </button>
-                </MercuryTooltip>
-                <MercuryTooltip content="Mobile viewport (375px)" placement="bottom">
-                  <button
-                    type="button"
-                    onClick={() => setViewport('mobile')}
-                    aria-label="Mobile 375px viewport"
-                    className={`mercury-press p-1.5 rounded-lg cursor-pointer ${
-                      viewport === 'mobile' ? 'bg-white/15 text-cyan-300' : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    <Smartphone className="w-3.5 h-3.5" />
-                  </button>
-                </MercuryTooltip>
-              </div>
-
-              <MercuryTooltip content="Capture & index live preview snapshot into local Vector Vault" placement="bottom">
-                <button
-                  type="button"
-                  data-testid="vectorize-snapshot-btn"
-                  onClick={captureCurrentPreviewSnapshot}
-                  disabled={isVectorizing}
-                  className="mercury-press hidden sm:flex items-center gap-1 px-2 py-1 rounded-xl bg-black/35 hover:bg-white/10 text-cyan-300 border border-white/15 text-xs font-mono tabular-nums cursor-pointer whitespace-nowrap"
-                >
-                  <Database className="w-3.5 h-3.5" />
-                  <span>{isVectorizing ? 'Indexing...' : `Vec · ${vectorChunkCount}`}</span>
-                </button>
-              </MercuryTooltip>
-            </>
-          )}
-
-          <MercuryTooltip content="Reload isolated preview sandbox" placement="bottom">
-            <button
-              type="button"
-              onClick={handleReload}
-              aria-label="Reload preview frame"
-              className="mercury-press p-1.5 rounded-xl bg-black/35 hover:bg-white/10 text-slate-300 hover:text-white border border-white/15 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-          </MercuryTooltip>
-
-          <MercuryTooltip content="Download standalone HTML bundle" placement="bottom">
-            <button
-              type="button"
-              onClick={handleDownloadStandaloneHtml}
-              aria-label="Download standalone sandbox HTML"
-              className="mercury-press p-1.5 rounded-xl bg-black/35 hover:bg-white/10 text-slate-300 hover:text-white border border-white/15 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-            </button>
-          </MercuryTooltip>
-
-          <MercuryTooltip content="Toggle sandbox console log viewer and JS REPL" placement="bottom">
-            <button
-              type="button"
-              data-testid="console-drawer-toggle"
-              onClick={() => setIsConsoleDrawerOpen((prev) => !prev)}
-              className={`mercury-press flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-mono tabular-nums border cursor-pointer whitespace-nowrap ${
-                logCounts.error > 0
-                  ? 'bg-rose-950/60 border-rose-500/45 text-rose-200'
-                  : isConsoleDrawerOpen
-                  ? 'glass-surface-2 border-cyan-400/40 text-cyan-200'
-                  : 'bg-black/35 border-white/15 text-slate-300 hover:text-white'
-              }`}
-            >
-              <Terminal className="w-3.5 h-3.5" />
-              <span>Logs ({logs.length})</span>
-            </button>
-          </MercuryTooltip>
+          <span className="hidden md:inline font-mono text-[11px] text-slate-500 tabular-nums shrink-0">
+            {files.length} files · {activeFilePath || runtimeInfo.entryPath}
+          </span>
         </div>
       </div>
 
@@ -1067,6 +1312,10 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
         >
           {renderTesting}
         </div>
+
+        {activeTab === 'training' && renderTrainingSuite}
+
+        {activeTab === 'benchmarks' && renderBenchmarks}
 
         {activeTab === 'terminal' && renderTerminal}
 

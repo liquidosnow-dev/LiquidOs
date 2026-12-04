@@ -136,6 +136,22 @@ const TestingTab = lazy(() =>
 const PlayStoreAuditView = lazy(() =>
   import('./components/PlayStoreAuditView').then((m) => ({ default: m.PlayStoreAuditView }))
 );
+const TrainingSuiteTab = lazy(() =>
+  import('./components/TrainingSuiteTab').then((m) => ({ default: m.TrainingSuiteTab }))
+);
+const BuildCounterWidget = lazy(() =>
+  import('./components/BuildCounterWidget').then((m) => ({ default: m.BuildCounterWidget }))
+);
+import {
+  createInitialBuildTracker,
+  createInitialTrainingBundle,
+  loadBundleFromLocalStorage,
+  PersistenceTarget,
+  recordVerificationRun,
+  saveBundleToFirestoreIfEnabled,
+  saveBundleToLocalStorage,
+  TrainingPersistenceBundle,
+} from './utils/trainingSuite';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { SystemStatus } from './components/core/SystemStatus';
 const SpatialNavigation = lazy(() =>
@@ -372,6 +388,186 @@ export default function App() {
     failed: number;
     total: number;
   } | null>(null);
+
+  // 2c-ii. Concept Training Suite & Testing-Day Counter Persistence
+  const [trainingBundle, setTrainingBundle] = useState<TrainingPersistenceBundle>(() =>
+    loadBundleFromLocalStorage() || createInitialTrainingBundle()
+  );
+  const trainingHydratedRef = useRef(false);
+  const lastSyncedWatchSigRef = useRef('');
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/training/state')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.ok || !data.bundle) return;
+        const srv = data.bundle as TrainingPersistenceBundle;
+        if (srv.version === 1 && srv.tracker && Array.isArray(srv.pipelines)) {
+          setTrainingBundle((local) => {
+            if (srv.updatedAt > local.updatedAt) {
+              return srv;
+            }
+            const mergedDays = Array.from(
+              new Set([...local.tracker.activeDayKeys, ...srv.tracker.activeDayKeys])
+            ).sort();
+            return {
+              ...local,
+              tracker: { ...local.tracker, activeDayKeys: mergedDays },
+            };
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) trainingHydratedRef.current = true;
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    saveBundleToLocalStorage(trainingBundle);
+    if (!trainingHydratedRef.current) return;
+    const timer = window.setTimeout(() => {
+      if (trainingBundle.preferredStorage === 'local-and-server') {
+        fetch('/api/training/state', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ bundle: trainingBundle }),
+        }).catch(() => {});
+      }
+      if (trainingBundle.firestoreEnabled) {
+        void saveBundleToFirestoreIfEnabled(trainingBundle);
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [trainingBundle]);
+
+  useEffect(() => {
+    if (!watchTestStatus || watchTestStatus.isRunning || watchTestStatus.total <= 0) return;
+    const sig = `${watchTestStatus.passed}/${watchTestStatus.failed}/${watchTestStatus.total}`;
+    if (lastSyncedWatchSigRef.current === sig) return;
+    lastSyncedWatchSigRef.current = sig;
+    setTrainingBundle((prev) => ({
+      ...prev,
+      tracker: recordVerificationRun(prev.tracker, {
+        vitestScore: {
+          passed: watchTestStatus.passed,
+          failed: watchTestStatus.failed,
+          total: watchTestStatus.total,
+        },
+        incrementRuns: false,
+      }),
+      updatedAt: Date.now(),
+    }));
+  }, [watchTestStatus]);
+
+  const handleRunLiveVerification = async () => {
+    const t0 = performance.now();
+    const [healthRes, sandboxRes, parityRes] = await Promise.all([
+      fetch('/api/health')
+        .then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => null) }))
+        .catch(() => ({ ok: false, body: null })),
+      fetch('/api/tools/execute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          language: 'javascript',
+          code: 'console.log(JSON.stringify({ ok: true, verify: "live_counter" }));',
+        }),
+      })
+        .then(async (r) => ({
+          ok: r.ok,
+          body: await r.json().catch(() => null),
+          ms: Math.round(performance.now() - t0),
+        }))
+        .catch(() => ({ ok: false, body: null, ms: null as number | null })),
+      fetch('/api/contract/canonicalize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rawText: JSON.stringify({ check: 'build_counter', ts: 1700000000 }),
+        }),
+      })
+        .then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => null) }))
+        .catch(() => ({ ok: false, body: null })),
+    ]);
+
+    const checks = {
+      healthOk: Boolean(healthRes.ok && healthRes.body?.status === 'ok'),
+      jsSandboxMs: sandboxRes.ok && sandboxRes.body?.success ? sandboxRes.ms : null,
+      jcsParityOk: Boolean(parityRes.ok && parityRes.body?.parity === true),
+    };
+
+    setTrainingBundle((prev) => ({
+      ...prev,
+      tracker: recordVerificationRun(prev.tracker, {
+        liveChecks: checks,
+        incrementRuns: true,
+      }),
+      updatedAt: Date.now(),
+    }));
+  };
+
+  const handleExportTrainingBundle = () => {
+    const blob = new Blob([JSON.stringify(trainingBundle, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `liquidos-training-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportTrainingBundle = (raw: string): { ok: boolean; error?: string } => {
+    try {
+      const parsed = JSON.parse(raw) as TrainingPersistenceBundle;
+      if (!parsed || parsed.version !== 1 || !parsed.tracker || !Array.isArray(parsed.pipelines)) {
+        return { ok: false, error: 'Invalid training snapshot schema (expected version 1 bundle).' };
+      }
+      setTrainingBundle({
+        ...parsed,
+        updatedAt: Date.now(),
+      });
+      return { ok: true };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Unable to parse JSON snapshot.' };
+    }
+  };
+
+  const handleResetBaseline = () => {
+    setTrainingBundle((prev) => ({
+      ...prev,
+      tracker: createInitialBuildTracker(),
+      updatedAt: Date.now(),
+    }));
+  };
+
+  const handleChangePersistenceTarget = (target: PersistenceTarget) => {
+    setTrainingBundle((prev) => ({
+      ...prev,
+      preferredStorage: target,
+      updatedAt: Date.now(),
+    }));
+  };
+
+  const handleToggleFirestore = async (): Promise<{ ok: boolean; detail: string }> => {
+    const nextEnabled = !trainingBundle.firestoreEnabled;
+    const nextBundle: TrainingPersistenceBundle = {
+      ...trainingBundle,
+      firestoreEnabled: nextEnabled,
+      updatedAt: Date.now(),
+    };
+    setTrainingBundle(nextBundle);
+    if (!nextEnabled) {
+      return { ok: true, detail: 'Optional Firestore sync disabled; local + server active.' };
+    }
+    return saveBundleToFirestoreIfEnabled(nextBundle);
+  };
 
   // 2d. On-Device File System Connectivity & GLOBAL-MODE-001 Control Plane State
   const deviceCapabilities = useMemo(() => detectFileSystemCapabilities(), []);
@@ -991,6 +1187,29 @@ export default function App() {
 
   const [publishStatus, setPublishStatus] = useState<PublishDeployStatus | null>(null);
   const [isPublishingDeploy, setIsPublishingDeploy] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!publishStatus?.ok || !publishStatus?.clientVerified) return;
+    const targetUrl =
+      cloudflareAccount.deploymentUrl || gensparkConfig.permanentUrl || null;
+    setTrainingBundle((prev) => {
+      if (
+        prev.tracker.buildPosture === 'external-published' &&
+        prev.tracker.publishedTarget === targetUrl
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        tracker: {
+          ...prev.tracker,
+          buildPosture: 'external-published',
+          publishedTarget: targetUrl,
+        },
+        updatedAt: Date.now(),
+      };
+    });
+  }, [publishStatus, cloudflareAccount.deploymentUrl, gensparkConfig.permanentUrl]);
 
   const handleVerifyHonoCloudflareLink = async () => {
     setIsPublishingDeploy(true);
@@ -2727,6 +2946,10 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
                   watchMode={watchMode}
                   watchTestStatus={watchTestStatus}
                   onDeviceMode={onDeviceMount.mode}
+                  onReturnToStudioFoyer={() => {
+                    setWorkbenchOpen(false);
+                    setIsFoyerOpen(true);
+                  }}
                   renderFileExplorer={
                     <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading File Explorer...</div>}>
                       <FileExplorerTab
@@ -2813,6 +3036,58 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
                         onToggleWatchMode={() => setWatchMode((w) => !w)}
                         lastModifiedFile={lastModifiedFile}
                         onStatusChange={setWatchTestStatus}
+                      />
+                    </Suspense>
+                  }
+                  renderTrainingSuite={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Concept Training Suite...</div>}>
+                      <TrainingSuiteTab
+                        mode="training"
+                        selectedModel={selectedModel}
+                        bundle={trainingBundle}
+                        onUpdateBundle={(updater) =>
+                          setTrainingBundle((prev) => updater(prev))
+                        }
+                        onChangePersistenceTarget={handleChangePersistenceTarget}
+                        onToggleFirestore={handleToggleFirestore}
+                        onRecordLiveCheck={(checks) =>
+                          setTrainingBundle((prev) => ({
+                            ...prev,
+                            tracker: recordVerificationRun(prev.tracker, {
+                              liveChecks: checks,
+                              incrementRuns: true,
+                            }),
+                            updatedAt: Date.now(),
+                          }))
+                        }
+                        onExportJson={handleExportTrainingBundle}
+                        onImportJson={handleImportTrainingBundle}
+                      />
+                    </Suspense>
+                  }
+                  renderBenchmarks={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Live Benchmarks...</div>}>
+                      <TrainingSuiteTab
+                        mode="benchmarks"
+                        selectedModel={selectedModel}
+                        bundle={trainingBundle}
+                        onUpdateBundle={(updater) =>
+                          setTrainingBundle((prev) => updater(prev))
+                        }
+                        onChangePersistenceTarget={handleChangePersistenceTarget}
+                        onToggleFirestore={handleToggleFirestore}
+                        onRecordLiveCheck={(checks) =>
+                          setTrainingBundle((prev) => ({
+                            ...prev,
+                            tracker: recordVerificationRun(prev.tracker, {
+                              liveChecks: checks,
+                              incrementRuns: true,
+                            }),
+                            updatedAt: Date.now(),
+                          }))
+                        }
+                        onExportJson={handleExportTrainingBundle}
+                        onImportJson={handleImportTrainingBundle}
                       />
                     </Suspense>
                   }
@@ -3109,6 +3384,19 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
           />
         </Suspense>
       )}
+      <Suspense fallback={null}>
+        <BuildCounterWidget
+          tracker={trainingBundle.tracker}
+          watchTestStatus={watchTestStatus}
+          isExternalPublished={Boolean(publishStatus?.ok && publishStatus?.clientVerified)}
+          publishedUrl={cloudflareAccount.deploymentUrl || gensparkConfig.permanentUrl || null}
+          onRunLiveVerification={handleRunLiveVerification}
+          onOpenTrainingSuite={() => handleOpenWorkbenchTab('training')}
+          onOpenPublishTab={() => handleOpenWorkbenchTab('publish')}
+          onExportBundle={handleExportTrainingBundle}
+          onResetBaseline={handleResetBaseline}
+        />
+      </Suspense>
       <OfflineIndicator />
     </div>
   );

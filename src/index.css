@@ -3,7 +3,12 @@
 @layer base {
   :root {
     color-scheme: dark;
+    --font-display: 'Space Grotesk', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     --mercury-bg: #060810;
+    --obsidian-surface: rgba(11, 16, 29, 0.88);
+    --obsidian-hairline: rgba(226, 232, 240, 0.14);
     --mercury-silver-edge: rgba(226, 232, 240, 0.24);
     --mercury-silver-crest: rgba(248, 250, 252, 0.34);
     --mercury-green-glint: #34d399;
@@ -19,16 +24,36 @@
     height: 100%;
     background-color: var(--mercury-bg);
     color: #e2e8f0;
-    font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
+    letter-spacing: 0.005em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+    letter-spacing: -0.018em;
   }
 
   code,
   pre,
   kbd,
-  samp {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  samp,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .obsidian-panel {
+    background: var(--obsidian-surface);
+    border: 1px solid var(--obsidian-hairline);
   }
 
   button:focus-visible,
@@ -36,7 +61,7 @@
   input:focus-visible,
   textarea:focus-visible,
   select:focus-visible {
-    outline: 2px solid rgba(226, 232, 240, 0.72);
+    outline: 2px solid rgba(34, 211, 238, 0.72);
     outline-offset: 2px;
   }
 }

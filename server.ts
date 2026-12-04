@@ -3237,6 +3237,47 @@ app.get('/api/health', (req: Request, res: Response) => {
 });
 
 // Vite Middleware for SPA development
+const TRAINING_STATE_FILE = path.resolve(process.cwd(), 'data', 'training-state.json');
+
+app.get('/api/training/state', (_req: Request, res: Response) => {
+  try {
+    if (!fs.existsSync(TRAINING_STATE_FILE)) {
+      return res.json({ ok: true, bundle: null });
+    }
+    const raw = fs.readFileSync(TRAINING_STATE_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    return res.json({ ok: true, bundle: parsed });
+  } catch (err: any) {
+    return res.status(500).json({
+      ok: false,
+      error: err?.message || 'Unable to read training snapshot.',
+    });
+  }
+});
+
+app.post('/api/training/state', (req: Request, res: Response) => {
+  try {
+    const bundle = req.body?.bundle;
+    if (!bundle || typeof bundle !== 'object') {
+      return res.status(400).json({ ok: false, error: 'Training state bundle object is required.' });
+    }
+    const serialized = JSON.stringify(bundle, null, 2);
+    if (Buffer.byteLength(serialized, 'utf8') > 2 * 1024 * 1024) {
+      return res.status(413).json({ ok: false, error: 'Training bundle exceeds 2 MB snapshot limit.' });
+    }
+    fs.mkdirSync(path.dirname(TRAINING_STATE_FILE), { recursive: true });
+    const tmpPath = `${TRAINING_STATE_FILE}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpPath, serialized, 'utf8');
+    fs.renameSync(tmpPath, TRAINING_STATE_FILE);
+    return res.json({ ok: true, savedAt: Date.now(), bytes: Buffer.byteLength(serialized, 'utf8') });
+  } catch (err: any) {
+    return res.status(500).json({
+      ok: false,
+      error: err?.message || 'Unable to persist training snapshot.',
+    });
+  }
+});
+
 async function startServer() {
   if (process.env.NODE_ENV === 'production') {
     app.use(express.static('dist'));
