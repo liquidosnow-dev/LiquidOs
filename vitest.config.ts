@@ -11,6 +11,7 @@ export default defineConfig({
       'src/signing/**/*.test.ts',
       'src/vault/**/*.test.ts',
       'src/services/revocationMonitor.test.ts',
+      'firestore.rules.test.ts',
     ],
     coverage: {
       provider: 'v8',

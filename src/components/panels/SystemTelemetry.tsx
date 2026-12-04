@@ -311,6 +311,37 @@ export const SystemTelemetry: React.FC<SystemTelemetryProps> = ({
           ))}
         </div>
       </div>
+
+      {/* Mercury Kinetic Voice & Presence Telemetry Card */}
+      <div className="rounded-xl bg-gradient-to-r from-cyan-950/40 via-slate-950/80 to-purple-950/40 border border-cyan-500/30 px-3 py-2">
+        <div className="flex items-center justify-between text-[11px] mb-1">
+          <span className="flex items-center gap-1.5 font-semibold text-cyan-200">
+            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+            Mercury Kinetic Voice &amp; Think Proxy
+          </span>
+          <span className="font-mono text-[10px] text-purple-300 bg-purple-950/60 border border-purple-500/30 px-1.5 py-0.5 rounded">
+            10-State Machine · 48-Hex Token
+          </span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] font-mono">
+          <div className="bg-slate-900/80 border border-slate-800 rounded p-1.5">
+            <div className="text-slate-400">Presence State</div>
+            <div className="text-cyan-300 font-bold mt-0.5">LISTENING / READY</div>
+          </div>
+          <div className="bg-slate-900/80 border border-slate-800 rounded p-1.5">
+            <div className="text-slate-400">Think Proxy Route</div>
+            <div className="text-slate-200 font-semibold mt-0.5 truncate">/api/voice/think</div>
+          </div>
+          <div className="bg-slate-900/80 border border-slate-800 rounded p-1.5">
+            <div className="text-slate-400">Per-Call Budget</div>
+            <div className="text-emerald-300 font-bold mt-0.5">300s Cap (4003)</div>
+          </div>
+          <div className="bg-slate-900/80 border border-slate-800 rounded p-1.5">
+            <div className="text-slate-400">Daily Quota</div>
+            <div className="text-purple-300 font-bold mt-0.5">900s / day</div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

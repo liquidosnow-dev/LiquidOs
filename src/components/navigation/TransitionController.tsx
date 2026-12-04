@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
   SpatialDirection,
   SpatialNavigationState,
@@ -13,57 +13,65 @@ import {
 interface TransitionControllerProps {
   state: SpatialNavigationState;
   setState: React.Dispatch<React.SetStateAction<SpatialNavigationState>>;
+  onNavigate: (target: SpatialDirection) => void;
   disabled?: boolean;
   className?: string;
   children: React.ReactNode;
 }
 
 export function useSpatialController(
-  state: SpatialNavigationState,
+  _state: SpatialNavigationState,
   setState: React.Dispatch<React.SetStateAction<SpatialNavigationState>>
 ) {
-  const settleTimerRef = useRef<number | null>(null);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
       if (settleTimerRef.current !== null) {
-        window.clearTimeout(settleTimerRef.current);
+        clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = null;
       }
     };
   }, []);
 
-  const scheduleSettle = () => {
+  const scheduleSettle = useCallback(() => {
     if (settleTimerRef.current !== null) {
-      window.clearTimeout(settleTimerRef.current);
+      clearTimeout(settleTimerRef.current);
     }
-    settleTimerRef.current = window.setTimeout(() => {
+    settleTimerRef.current = setTimeout(() => {
       setState((prev) => settleSpatialTransition(prev));
       settleTimerRef.current = null;
     }, SPATIAL_TRANSITION_DURATION_MS);
-  };
+  }, [setState]);
 
-  const navigate = (target: SpatialDirection) => {
-    setState((prev) => transitionSpatialDirection(prev, target, Date.now()));
-    scheduleSettle();
-  };
+  const navigate = useCallback(
+    (target: SpatialDirection) => {
+      setState((prev) => transitionSpatialDirection(prev, target, Date.now()));
+      scheduleSettle();
+    },
+    [setState, scheduleSettle]
+  );
 
-  const toggleDirection = (target: Exclude<SpatialDirection, 'HOME'>) => {
-    setState((prev) =>
-      transitionSpatialDirection(
-        prev,
-        prev.activeDirection === target ? 'HOME' : target,
-        Date.now()
-      )
-    );
-    scheduleSettle();
-  };
+  const toggleDirection = useCallback(
+    (target: Exclude<SpatialDirection, 'HOME'>) => {
+      setState((prev) =>
+        transitionSpatialDirection(
+          prev,
+          prev.activeDirection === target ? 'HOME' : target,
+          Date.now()
+        )
+      );
+      scheduleSettle();
+    },
+    [setState, scheduleSettle]
+  );
 
-  const goHome = () => navigate('HOME');
+  const goHome = useCallback(() => navigate('HOME'), [navigate]);
 
-  const goBack = () => {
+  const goBack = useCallback(() => {
     setState((prev) => navigateSpatialBack(prev, Date.now()));
     scheduleSettle();
-  };
+  }, [setState, scheduleSettle]);
 
   return { navigate, toggleDirection, goHome, goBack };
 }
@@ -74,12 +82,12 @@ export function useSpatialController(
  */
 export const TransitionController: React.FC<TransitionControllerProps> = ({
   state,
-  setState,
+  onNavigate,
   disabled = false,
   className = '',
   children,
 }) => {
-  const { navigate } = useSpatialController(state, setState);
+  const navigate = onNavigate;
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {

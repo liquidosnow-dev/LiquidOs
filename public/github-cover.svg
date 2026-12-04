@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 440" width="1280" height="440" role="img" aria-label="LiquidOS ONE — Launch Live Preview">
+  <defs>
+    <linearGradient id="obsidianBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050811" />
+      <stop offset="55%" stop-color="#090F1E" />
+      <stop offset="100%" stop-color="#050811" />
+    </linearGradient>
+    <radialGradient id="cyanAura" cx="72%" cy="32%" r="55%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.16" />
+      <stop offset="65%" stop-color="#0ea5e9" stop-opacity="0.04" />
+      <stop offset="100%" stop-color="#050811" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="ctaGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06b6d4" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+    <linearGradient id="borderGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45" />
+      <stop offset="50%" stop-color="#e2e8f0" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.35" />
+    </linearGradient>
+    <pattern id="subtleGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#94a3b8" stroke-opacity="0.05" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <!-- Canvas Base -->
+  <rect width="1280" height="440" rx="20" fill="url(#obsidianBg)" />
+  <rect width="1280" height="440" rx="20" fill="url(#subtleGrid)" />
+  <rect width="1280" height="440" rx="20" fill="url(#cyanAura)" />
+  <rect x="1.5" y="1.5" width="1277" height="437" rx="19" fill="none" stroke="url(#borderGlow)" stroke-width="1.5" />
+
+  <!-- Top Hairline Header Strip -->
+  <line x1="36" y1="68" x2="1244" y2="68" stroke="#e2e8f0" stroke-opacity="0.1" stroke-width="1" />
+  <circle cx="56" cy="40" r="14" fill="#0f172a" stroke="#22d3ee" stroke-opacity="0.55" stroke-width="1.5" />
+  <path d="M51 34 L57 31 L57 49 L51 49 Z" fill="#f8fafc" />
+  <circle cx="62" cy="46" r="2.5" fill="#22d3ee" />
+  <text x="84" y="45" fill="#f1f5f9" font-family="Space Grotesk, Inter, system-ui, sans-serif" font-size="18" font-weight="700" letter-spacing="-0.02em">
+    LIQUIDOS ONE
+  </text>
+  <text x="218" y="45" fill="#64748b" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12">
+    · AN-EVC-001 CONTROL PLANE &amp; CLOUD SANDBOX
+  </text>
+
+  <!-- Right Header Status Readout -->
+  <text x="1240" y="44" text-anchor="end" fill="#67e8f9" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12">
+    CLOUD RUN PREVIEW  ·  READY TO LAUNCH
+  </text>
+
+  <!-- Left Hero Copy -->
+  <text x="56" y="138" fill="#38bdf8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" letter-spacing="0.14em">
+    PRECISION OBSIDIAN WORKBENCH
+  </text>
+  <text x="56" y="186" fill="#ffffff" font-family="Space Grotesk, Inter, system-ui, sans-serif" font-size="40" font-weight="700" letter-spacing="-0.03em">
+    Build, Verify &amp; Preview Live
+  </text>
+  <text x="56" y="232" fill="#cbd5e1" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="17">
+    Launch the isolated sandbox preview, split code editor, and Concept
+  </text>
+  <text x="56" y="257" fill="#cbd5e1" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="17">
+    Training Suite directly from this repository cover page.
+  </text>
+
+  <!-- Primary Clickable CTA Button Graphic -->
+  <rect x="56" y="294" width="262" height="52" rx="12" fill="url(#ctaGrad)" />
+  <text x="187" y="326" text-anchor="middle" fill="#04101d" font-family="Space Grotesk, Inter, system-ui, sans-serif" font-size="16" font-weight="700">
+    Launch Live Preview  ↗
+  </text>
+
+  <!-- Secondary Deep-Link Readout -->
+  <rect x="336" y="294" width="224" height="52" rx="12" fill="#0f172a" fill-opacity="0.85" stroke="#e2e8f0" stroke-opacity="0.16" stroke-width="1" />
+  <text x="448" y="325" text-anchor="middle" fill="#e2e8f0" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13">
+    ?launch=preview
+  </text>
+
+  <!-- Footer Architecture Strip -->
+  <text x="56" y="398" fill="#94a3b8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12">
+    6 Domains: Canvas · Files · Terminal · Test &amp; Train · System · Publish
+  </text>
+
+  <!-- Right Preview Window Frame Graphic -->
+  <g transform="translate(650, 98)">
+    <rect x="0" y="0" width="584" height="304" rx="14" fill="#080d1a" stroke="#e2e8f0" stroke-opacity="0.15" stroke-width="1" />
+    <!-- Top Tabs Row -->
+    <rect x="0" y="0" width="584" height="42" rx="14" fill="#0c1324" />
+    <line x1="0" y1="42" x2="584" y2="42" stroke="#e2e8f0" stroke-opacity="0.1" stroke-width="1" />
+    <rect x="16" y="11" width="66" height="22" rx="6" fill="#22d3ee" fill-opacity="0.18" stroke="#22d3ee" stroke-opacity="0.5" stroke-width="1" />
+    <text x="49" y="26" text-anchor="middle" fill="#ecfeff" font-family="Space Grotesk, sans-serif" font-size="11" font-weight="600">Canvas</text>
+    <text x="108" y="26" fill="#94a3b8" font-family="Space Grotesk, sans-serif" font-size="11">Files</text>
+    <text x="158" y="26" fill="#94a3b8" font-family="Space Grotesk, sans-serif" font-size="11">Terminal</text>
+    <text x="234" y="26" fill="#94a3b8" font-family="Space Grotesk, sans-serif" font-size="11">Test &amp; Train</text>
+    <text x="322" y="26" fill="#94a3b8" font-family="Space Grotesk, sans-serif" font-size="11">System</text>
+    <text x="382" y="26" fill="#94a3b8" font-family="Space Grotesk, sans-serif" font-size="11">Publish</text>
+    <text x="564" y="26" text-anchor="end" fill="#34d399" font-family="JetBrains Mono, monospace" font-size="10">183/183 PASS</text>
+
+    <!-- Sub-Tabs Row -->
+    <line x1="0" y1="74" x2="584" y2="74" stroke="#e2e8f0" stroke-opacity="0.08" stroke-width="1" />
+    <text x="24" y="62" fill="#94a3b8" font-family="Plus Jakarta Sans, sans-serif" font-size="11">Split</text>
+    <text x="68" y="62" fill="#94a3b8" font-family="Plus Jakarta Sans, sans-serif" font-size="11">Code</text>
+    <rect x="104" y="48" width="62" height="20" rx="5" fill="#22d3ee" fill-opacity="0.16" stroke="#22d3ee" stroke-opacity="0.45" />
+    <text x="135" y="62" text-anchor="middle" fill="#a5f3fc" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="600">Preview</text>
+    <text x="564" y="62" text-anchor="end" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="10">index.html · Isolated Sandbox</text>
+
+    <!-- Inner Rendered Preview Card -->
+    <rect x="18" y="90" width="548" height="196" rx="10" fill="#050811" stroke="#38bdf8" stroke-opacity="0.2" />
+    <text x="38" y="122" fill="#67e8f9" font-family="JetBrains Mono, monospace" font-size="11">SANDBOX RUNTIME ACTIVE</text>
+    <text x="38" y="152" fill="#f8fafc" font-family="Space Grotesk, sans-serif" font-size="20" font-weight="700">LiquidOS Mercury Vault</text>
+    <rect x="38" y="172" width="160" height="44" rx="8" fill="#0f172a" stroke="#e2e8f0" stroke-opacity="0.1" />
+    <text x="52" y="190" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10">JCS PARITY</text>
+    <text x="52" y="206" fill="#34d399" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700">36/36 MATCH</text>
+
+    <rect x="212" y="172" width="160" height="44" rx="8" fill="#0f172a" stroke="#e2e8f0" stroke-opacity="0.1" />
+    <text x="226" y="190" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10">ISOLATED VM</text>
+    <text x="226" y="206" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700">node:vm + py -I</text>
+
+    <rect x="386" y="172" width="160" height="44" rx="8" fill="#0f172a" stroke="#e2e8f0" stroke-opacity="0.1" />
+    <text x="400" y="190" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10">POSTURE</text>
+    <text x="400" y="206" fill="#fbbf24" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700">Hosted Preview</text>
+
+    <!-- Bottom Console Strip -->
+    <rect x="38" y="232" width="508" height="36" rx="7" fill="#0b1120" stroke="#e2e8f0" stroke-opacity="0.08" />
+    <text x="52" y="254" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">&gt; runtime.verify("AN-EVC-001")  // ready in isolated iframe</text>
+  </g>
+</svg>

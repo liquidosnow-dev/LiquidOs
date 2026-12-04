@@ -14,10 +14,14 @@ import {
   Activity,
   Wifi,
   Presentation,
+  LogIn,
+  LogOut,
+  CloudUpload,
 } from 'lucide-react';
 import { ModelOption } from '../../types';
 import { ControlPlaneState } from '../../utils/ingestionControlPlane';
 import { SpatialDirection } from '../../utils/spatialNavigation';
+import type { CloudProjectSummary } from '../../contexts/FirebaseContext';
 
 interface SystemStatusProps {
   selectedModel: ModelOption;
@@ -35,6 +39,19 @@ interface SystemStatusProps {
   onOpenSplitCanvas?: () => void;
   isFoyerOpen?: boolean;
   onOpenStudioFoyer?: () => void;
+  firebaseUser?: {
+    uid: string;
+    displayName: string | null;
+    email: string | null;
+    photoURL: string | null;
+  } | null;
+  isAuthSigningIn?: boolean;
+  cloudProjects?: CloudProjectSummary[];
+  isCloudSyncing?: boolean;
+  onGoogleSignIn?: () => void;
+  onGoogleSignOut?: () => void;
+  onSaveProjectToCloud?: () => Promise<{ ok: boolean; detail: string }>;
+  onLoadCloudProject?: (proj: CloudProjectSummary) => void;
 }
 
 export const SystemStatus: React.FC<SystemStatusProps> = ({
@@ -53,10 +70,21 @@ export const SystemStatus: React.FC<SystemStatusProps> = ({
   onOpenSplitCanvas,
   isFoyerOpen = false,
   onOpenStudioFoyer,
+  firebaseUser = null,
+  isAuthSigningIn = false,
+  cloudProjects = [],
+  isCloudSyncing = false,
+  onGoogleSignIn,
+  onGoogleSignOut,
+  onSaveProjectToCloud,
+  onLoadCloudProject,
 }) => {
   const [now, setNow] = useState<Date>(() => new Date());
   const [isModelMenuOpen, setIsModelMenuOpen] = useState(false);
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const [cloudActionMsg, setCloudActionMsg] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const accountRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(new Date()), 15_000);
@@ -67,6 +95,9 @@ export const SystemStatus: React.FC<SystemStatusProps> = ({
     const handleOutside = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setIsModelMenuOpen(false);
+      }
+      if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
+        setIsAccountMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -330,6 +361,128 @@ export const SystemStatus: React.FC<SystemStatusProps> = ({
             >
               <Rocket className="w-3.5 h-3.5" />
             </button>
+          </div>
+
+          {/* Google Account / Cloud Workspace Control */}
+          <div className="relative shrink-0" ref={accountRef}>
+            {firebaseUser ? (
+              <>
+                <button
+                  type="button"
+                  data-testid="topbar-account-btn"
+                  onClick={() => setIsAccountMenuOpen((prev) => !prev)}
+                  className="mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-cyan-400/35 bg-slate-900/75 hover:border-cyan-300/60 text-xs text-slate-100 cursor-pointer whitespace-nowrap"
+                  title={firebaseUser.email || 'Cloud Account'}
+                >
+                  {firebaseUser.photoURL ? (
+                    <img
+                      src={firebaseUser.photoURL}
+                      alt=""
+                      className="w-4 h-4 rounded-full object-cover border border-cyan-400/40"
+                    />
+                  ) : (
+                    <span className="w-4 h-4 rounded-full bg-cyan-500/25 border border-cyan-400/40 text-[10px] font-semibold text-cyan-200 flex items-center justify-center">
+                      {(firebaseUser.displayName || firebaseUser.email || 'U')[0].toUpperCase()}
+                    </span>
+                  )}
+                  <span className="hidden lg:inline max-w-[96px] truncate font-medium">
+                    {(firebaseUser.displayName || firebaseUser.email || 'Account').split(' ')[0]}
+                  </span>
+                  <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
+                </button>
+
+                {isAccountMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-24px)] rounded-2xl los-glass-elevated p-3 z-50 space-y-2.5 animate-fade-in">
+                    <div className="pb-2 border-b border-slate-200/10">
+                      <div className="text-xs font-semibold text-slate-100 truncate">
+                        {firebaseUser.displayName || 'LiquidOS Operator'}
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-400 truncate">
+                        {firebaseUser.email}
+                      </div>
+                    </div>
+
+                    {onSaveProjectToCloud && (
+                      <button
+                        type="button"
+                        disabled={isCloudSyncing}
+                        onClick={async () => {
+                          const res = await onSaveProjectToCloud();
+                          setCloudActionMsg(res.detail);
+                        }}
+                        className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/45 text-xs font-medium text-cyan-100 cursor-pointer disabled:opacity-50"
+                      >
+                        <CloudUpload className="w-3.5 h-3.5" />
+                        <span>{isCloudSyncing ? 'Syncing Project...' : 'Save Active Project to Cloud'}</span>
+                      </button>
+                    )}
+
+                    {cloudProjects.length > 0 && onLoadCloudProject && (
+                      <div className="space-y-1 pt-1">
+                        <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                          Saved Cloud Projects ({cloudProjects.length})
+                        </div>
+                        <div className="max-h-32 overflow-y-auto space-y-1">
+                          {cloudProjects.map((cp) => (
+                            <button
+                              key={cp.projectId}
+                              type="button"
+                              onClick={() => {
+                                onLoadCloudProject(cp);
+                                setCloudActionMsg(`Loaded "${cp.name}" from Firestore.`);
+                                setIsAccountMenuOpen(false);
+                              }}
+                              className="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-900/80 hover:bg-white/[0.06] border border-slate-200/10 text-[11px] text-slate-200 flex items-center justify-between gap-2 cursor-pointer"
+                            >
+                              <span className="truncate font-medium">{cp.name}</span>
+                              <span className="font-mono text-[10px] text-slate-400 shrink-0">
+                                {cp.filesCount}f
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {cloudActionMsg && (
+                      <div className="text-[11px] text-cyan-200 bg-cyan-950/40 border border-cyan-500/25 rounded-lg px-2.5 py-1.5 break-words">
+                        {cloudActionMsg}
+                      </div>
+                    )}
+
+                    {onGoogleSignOut && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsAccountMenuOpen(false);
+                          onGoogleSignOut();
+                        }}
+                        className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200/15 hover:border-rose-400/45 text-xs text-slate-300 hover:text-rose-200 cursor-pointer"
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        <span>Sign Out</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              onGoogleSignIn && (
+                <button
+                  type="button"
+                  data-testid="topbar-signin-btn"
+                  disabled={isAuthSigningIn}
+                  onClick={onGoogleSignIn}
+                  className="mercury-press flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-300/20 bg-slate-900/75 hover:border-cyan-400/45 text-xs font-medium text-slate-100 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                  title="Sign in with Google for Cloud Firestore Sync"
+                >
+                  <LogIn className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                  <span className="hidden sm:inline">
+                    {isAuthSigningIn ? 'Signing In...' : 'Sign In'}
+                  </span>
+                </button>
+              )
+            )}
           </div>
 
           {/* Live Link & Tabular Clock */}

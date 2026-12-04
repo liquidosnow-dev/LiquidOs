@@ -151,6 +151,7 @@ export const SpatialNavigation: React.FC<SpatialNavigationProps> = ({
     <TransitionController
       state={spatialState}
       setState={setSpatialState}
+      onNavigate={navigate}
       disabled={workbenchOpen}
       className="relative flex-1 min-h-0 h-full w-full overflow-hidden flex flex-col lg:block"
     >

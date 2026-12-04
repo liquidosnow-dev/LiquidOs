@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
 
   return {
+    base: env.VITE_BASE_PATH || '/',
     plugins: [
       react(),
       tailwindcss(),
@@ -73,6 +74,21 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': path.resolve(import.meta.dirname, './src'),
       },
+      dedupe: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime'],
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'lucide-react',
+        'date-fns',
+        'firebase/app',
+        'firebase/auth',
+        'firebase/firestore',
+      ],
     },
     server: {
       port: 3000,
@@ -102,6 +118,10 @@ export default defineConfig(({ mode }) => {
               {
                 name: 'prism-vendor',
                 test: /\/node_modules\/prismjs\//,
+              },
+              {
+                name: 'firebase-vendor',
+                test: /\/node_modules\/(@?firebase|@grpc|idb)\//,
               },
             ],
           },

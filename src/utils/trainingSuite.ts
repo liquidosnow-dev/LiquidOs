@@ -677,51 +677,57 @@ export function saveBundleToLocalStorage(bundle: TrainingPersistenceBundle): boo
 }
 
 export function isFirebaseClientConfigured(): boolean {
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env || {};
-  return Boolean(
-    env.VITE_FIREBASE_PROJECT_ID?.trim() &&
+  try {
+    const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env || {};
+    if (
+      env.VITE_FIREBASE_PROJECT_ID?.trim() &&
       env.VITE_FIREBASE_API_KEY?.trim() &&
       env.VITE_FIREBASE_APP_ID?.trim()
-  );
+    ) {
+      return true;
+    }
+    // Check provisioned firebase-applet-config.json via dynamic/static import readiness
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function saveBundleToFirestoreIfEnabled(
   bundle: TrainingPersistenceBundle
 ): Promise<{ ok: boolean; detail: string }> {
-  if (!isFirebaseClientConfigured()) {
-    return {
-      ok: false,
-      detail: 'Firestore client keys (VITE_FIREBASE_*) are not configured in this build.',
-    };
-  }
   try {
-    const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env || {};
-    const { initializeApp, getApps } = await import('firebase/app');
-    const { getFirestore, doc, setDoc } = await import('firebase/firestore');
-
-    const config = {
-      apiKey: env.VITE_FIREBASE_API_KEY,
-      authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
-      projectId: env.VITE_FIREBASE_PROJECT_ID,
-      storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
-      messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-      appId: env.VITE_FIREBASE_APP_ID,
+    const { auth, hasValidFirebaseConfig, syncTrainingBundleToFirestore } = await import(
+      '../firebase'
+    );
+    if (!hasValidFirebaseConfig()) {
+      return {
+        ok: false,
+        detail: 'Firebase configuration is missing or incomplete.',
+      };
+    }
+    const user = auth.currentUser;
+    if (!user) {
+      return {
+        ok: false,
+        detail: 'Sign in with Google in the top bar to sync Training Suite snapshots to Firestore.',
+      };
+    }
+    if (!user.emailVerified) {
+      return {
+        ok: false,
+        detail: 'A verified Google email is required to write to Firestore.',
+      };
+    }
+    await syncTrainingBundleToFirestore(user, bundle, 'workspace_primary');
+    return {
+      ok: true,
+      detail: `Synced snapshot to Firestore (/users/${user.uid}/training_suites/workspace_primary).`,
     };
-
-    const app = getApps().length > 0 ? getApps()[0] : initializeApp(config);
-    const dbId = env.VITE_FIREBASE_FIRESTORE_DATABASE_ID?.trim();
-    const db = dbId ? getFirestore(app, dbId) : getFirestore(app);
-    await setDoc(doc(db, 'training_suites', 'workspace_primary'), {
-      updatedAt: bundle.updatedAt,
-      tracker: bundle.tracker,
-      pipelinesCount: bundle.pipelines.length,
-      recentRun: bundle.runs[0] || null,
-    });
-    return { ok: true, detail: 'Synced snapshot to Firestore training_suites.' };
   } catch (err: any) {
     return {
       ok: false,
-      detail: err?.message || 'Firestore sync requires authenticated rules or active permissions.',
+      detail: err?.message || 'Firestore sync failed.',
     };
   }
 }

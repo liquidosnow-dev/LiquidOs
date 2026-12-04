@@ -152,11 +152,11 @@ import {
   saveBundleToLocalStorage,
   TrainingPersistenceBundle,
 } from './utils/trainingSuite';
+import { resolveInitialLaunchTarget } from './utils/previewLaunch';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { SystemStatus } from './components/core/SystemStatus';
-const SpatialNavigation = lazy(() =>
-  import('./components/core/SpatialNavigation').then((m) => ({ default: m.SpatialNavigation }))
-);
+import { useFirebase, type CloudProjectSummary } from './contexts/FirebaseContext';
+import { SpatialNavigation } from './components/core/SpatialNavigation';
 const LivePresentationStudio = lazy(() =>
   import('./components/presentation/LivePresentationStudio').then((m) => ({
     default: m.LivePresentationStudio,
@@ -325,6 +325,18 @@ const COLLABORATORS: Collaborator[] = [
 ];
 
 export default function App() {
+  const {
+    user: firebaseUser,
+    isSigningIn: isFirebaseSigningIn,
+    remoteTrainingBundle,
+    cloudProjects,
+    isCloudSyncing,
+    signIn: signInWithFirebase,
+    signOutUser: signOutFirebaseUser,
+    saveActiveProjectToCloud,
+    syncTrainingSnapshotNow,
+  } = useFirebase();
+
   // 1. Project & File Workspace state
   const defaultTemplate = TEMPLATES[0]; // LiquidOS Mercury Vault
   const [project, setProject] = useState<Project>(() => {
@@ -353,13 +365,32 @@ export default function App() {
   const [activeFilePath, setActiveFilePath] = useState<string>(project.files[0]?.path || 'index.html');
   const [activeTemplateId, setActiveTemplateId] = useState<string>(defaultTemplate.id);
 
-  // 2. Navigation, Spatial Core & Workbench Overlay State
-  const [rightPanelTab, setRightPanelTab] = useState<WorkspaceTabType>('split');
+  // 2. Navigation, Spatial Core & Workbench Overlay State (supports ?launch=preview / ?launch=split / ?launch=training)
+  const initialLaunch = useMemo(() => resolveInitialLaunchTarget(), []);
+  const [rightPanelTab, setRightPanelTab] = useState<WorkspaceTabType>(
+    initialLaunch.rightPanelTab
+  );
   const [spatialState, setSpatialState] = useState<SpatialNavigationState>(() =>
     createInitialSpatialState()
   );
-  const [workbenchOpen, setWorkbenchOpen] = useState<boolean>(false);
-  const [isFoyerOpen, setIsFoyerOpen] = useState<boolean>(true);
+  const [workbenchOpen, setWorkbenchOpen] = useState<boolean>(initialLaunch.workbenchOpen);
+  const [isFoyerOpen, setIsFoyerOpen] = useState<boolean>(initialLaunch.isFoyerOpen);
+
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const next = resolveInitialLaunchTarget(window.location.search, window.location.hash);
+      if (!next.launchParam) return;
+      setIsFoyerOpen(next.isFoyerOpen);
+      setWorkbenchOpen(next.workbenchOpen);
+      setRightPanelTab(next.rightPanelTab);
+    };
+    window.addEventListener('popstate', syncFromUrl);
+    window.addEventListener('hashchange', syncFromUrl);
+    return () => {
+      window.removeEventListener('popstate', syncFromUrl);
+      window.removeEventListener('hashchange', syncFromUrl);
+    };
+  }, []);
   const [consoleFocusNonce, setConsoleFocusNonce] = useState<number>(0);
   const [customProjectRecords, setCustomProjectRecords] = useState<WorkspaceProjectRecord[]>(() =>
     buildInitialWorkspaceProjects(project, TEMPLATES)
@@ -428,6 +459,32 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!remoteTrainingBundle) return;
+    setTrainingBundle((local) => {
+      const mergedDays = Array.from(
+        new Set([...local.tracker.activeDayKeys, ...remoteTrainingBundle.tracker.activeDayKeys])
+      ).sort();
+      if (remoteTrainingBundle.updatedAt > local.updatedAt) {
+        return {
+          ...remoteTrainingBundle,
+          firestoreEnabled: true,
+          tracker: {
+            ...remoteTrainingBundle.tracker,
+            activeDayKeys: mergedDays,
+          },
+        };
+      }
+      if (mergedDays.length > local.tracker.activeDayKeys.length) {
+        return {
+          ...local,
+          tracker: { ...local.tracker, activeDayKeys: mergedDays },
+        };
+      }
+      return local;
+    });
+  }, [remoteTrainingBundle]);
+
+  useEffect(() => {
     saveBundleToLocalStorage(trainingBundle);
     if (!trainingHydratedRef.current) return;
     const timer = window.setTimeout(() => {
@@ -438,12 +495,12 @@ export default function App() {
           body: JSON.stringify({ bundle: trainingBundle }),
         }).catch(() => {});
       }
-      if (trainingBundle.firestoreEnabled) {
+      if (trainingBundle.firestoreEnabled && firebaseUser?.emailVerified) {
         void saveBundleToFirestoreIfEnabled(trainingBundle);
       }
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [trainingBundle]);
+  }, [trainingBundle, firebaseUser]);
 
   useEffect(() => {
     if (!watchTestStatus || watchTestStatus.isRunning || watchTestStatus.total <= 0) return;
@@ -557,16 +614,54 @@ export default function App() {
 
   const handleToggleFirestore = async (): Promise<{ ok: boolean; detail: string }> => {
     const nextEnabled = !trainingBundle.firestoreEnabled;
+    if (!nextEnabled) {
+      setTrainingBundle((prev) => ({
+        ...prev,
+        firestoreEnabled: false,
+        preferredStorage: prev.preferredStorage === 'firestore-optional' ? 'local-and-server' : prev.preferredStorage,
+        updatedAt: Date.now(),
+      }));
+      return { ok: true, detail: 'Cloud Firestore sync paused; local + server active.' };
+    }
+
+    let activeUser = firebaseUser;
+    if (!activeUser) {
+      activeUser = await signInWithFirebase();
+      if (!activeUser) {
+        return {
+          ok: false,
+          detail: 'Google sign-in is required before enabling Firestore cloud sync.',
+        };
+      }
+    }
+
     const nextBundle: TrainingPersistenceBundle = {
       ...trainingBundle,
-      firestoreEnabled: nextEnabled,
+      preferredStorage: 'firestore-optional',
+      firestoreEnabled: true,
       updatedAt: Date.now(),
     };
     setTrainingBundle(nextBundle);
-    if (!nextEnabled) {
-      return { ok: true, detail: 'Optional Firestore sync disabled; local + server active.' };
-    }
-    return saveBundleToFirestoreIfEnabled(nextBundle);
+    return syncTrainingSnapshotNow(nextBundle);
+  };
+
+  const handleLoadCloudProject = (cp: CloudProjectSummary) => {
+    if (!Array.isArray(cp.files) || cp.files.length === 0) return;
+    const { project: committed } = createCommit(
+      {
+        ...project,
+        id: cp.projectId,
+        name: cp.name,
+        description: cp.description,
+        currentBranch: cp.currentBranch || 'main',
+        files: JSON.parse(JSON.stringify(cp.files)),
+      },
+      `Restored cloud workspace "${cp.name}" (${cp.watermark}) from Firestore`,
+      firebaseUser?.displayName || firebaseUser?.email || 'Cloud Operator'
+    );
+    setProject(committed);
+    setActiveFilePath(committed.files[0]?.path || 'index.html');
+    void syncWorkspaceToOsDb(committed);
   };
 
   // 2d. On-Device File System Connectivity & GLOBAL-MODE-001 Control Plane State
@@ -2763,6 +2858,20 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
         activeDirection={spatialState.activeDirection}
         activeFilesCount={project.files.length}
         isFoyerOpen={isFoyerOpen}
+        firebaseUser={firebaseUser}
+        isAuthSigningIn={isFirebaseSigningIn}
+        cloudProjects={cloudProjects}
+        isCloudSyncing={isCloudSyncing}
+        onGoogleSignIn={() => {
+          void signInWithFirebase();
+        }}
+        onGoogleSignOut={() => {
+          void signOutFirebaseUser();
+        }}
+        onSaveProjectToCloud={() =>
+          saveActiveProjectToCloud(project, computeProjectWatermark(project.id, project.name))
+        }
+        onLoadCloudProject={handleLoadCloudProject}
         onOpenStudioFoyer={() => {
           setWorkbenchOpen(false);
           setIsFoyerOpen((prev) => !prev);
@@ -3125,6 +3234,7 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
                         onUpdateGensparkConfig={(cfg) => setGensparkConfig((prev) => ({ ...prev, ...cfg }))}
                         onUpdateCloudflareConfig={(cfg) => setCloudflareAccount((prev) => ({ ...prev, ...cfg }))}
                         onUpdateGithubConfig={(cfg) => setGithubRepo((prev) => ({ ...prev, ...cfg }))}
+                        onLaunchPreviewSurface={(tab) => handleOpenWorkbenchTab(tab)}
                       />
                     </Suspense>
                   }

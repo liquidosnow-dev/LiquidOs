@@ -28,9 +28,12 @@ import {
   Shield,
   XCircle,
   RefreshCw,
+  Download,
+  Eye,
 } from 'lucide-react';
 import type { ControlPlaneState } from '../utils/ingestionControlPlane';
 import { PlayStoreAuditView } from './PlayStoreAuditView';
+import { buildGitHubCoverReadme, buildGitHubCoverUrls } from '../utils/previewLaunch';
 
 export interface PublishServiceDiagnostic {
   service: string;
@@ -66,6 +69,7 @@ interface PublishTabProps {
   onUpdateGensparkConfig: (cfg: Partial<GensparkSiteConfig>) => void;
   onUpdateCloudflareConfig: (cfg: Partial<CloudflareAccountConfig>) => void;
   onUpdateGithubConfig: (cfg: Partial<GitHubRepoConfig>) => void;
+  onLaunchPreviewSurface?: (tab: 'preview' | 'split' | 'training') => void;
 }
 
 export const PublishTab: React.FC<PublishTabProps> = ({
@@ -83,6 +87,7 @@ export const PublishTab: React.FC<PublishTabProps> = ({
   onUpdateGensparkConfig,
   onUpdateCloudflareConfig,
   onUpdateGithubConfig,
+  onLaunchPreviewSurface,
 }) => {
   const [activeChannel, setActiveChannel] = useState<'genspark' | 'cloudflare' | 'github' | 'playstore'>('genspark');
   const [copiedUrl, setCopiedUrl] = useState(false);
@@ -94,9 +99,39 @@ export const PublishTab: React.FC<PublishTabProps> = ({
   const [cfToken, setCfToken] = useState(cloudflareConfig.apiToken);
   const [cfSaved, setCfSaved] = useState(false);
 
-  // GitHub repo state
-  const [githubRepoName, setGithubRepoName] = useState(githubConfig.repoName);
-  const [isPrivate, setIsPrivate] = useState(githubConfig.isPrivate);
+  // GitHub repo & Cover Launcher state
+  const [githubRepoName] = useState(githubConfig.repoName);
+  const [isPrivate] = useState(githubConfig.isPrivate);
+  const [coverBaseUrl, setCoverBaseUrl] = useState<string>(
+    () =>
+      (typeof window !== 'undefined' && window.location.origin.startsWith('http')
+        ? window.location.origin
+        : '') || 'https://ais-pre-l36jlplablyh2erjqwoesh-753226578336.us-west2.run.app'
+  );
+  const [copiedReadme, setCopiedReadme] = useState(false);
+
+  const coverUrls = buildGitHubCoverUrls(coverBaseUrl);
+  const generatedReadme = buildGitHubCoverReadme({
+    baseUrl: coverBaseUrl,
+    repoOwner: githubConfig.username,
+    repoName: githubRepoName,
+  });
+
+  const handleCopyReadme = () => {
+    navigator.clipboard.writeText(generatedReadme);
+    setCopiedReadme(true);
+    setTimeout(() => setCopiedReadme(false), 2000);
+  };
+
+  const handleDownloadReadme = () => {
+    const blob = new Blob([generatedReadme], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'README.md';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handleCopyUrl = (url: string) => {
     navigator.clipboard.writeText(url);
@@ -644,6 +679,112 @@ export const PublishTab: React.FC<PublishTabProps> = ({
                   onChange={(e) => onUpdateGithubConfig({ autoPushOnCommit: e.target.checked })}
                   className="w-4 h-4 accent-purple-500 rounded cursor-pointer"
                 />
+              </div>
+            </div>
+
+            {/* GitHub Cover Page & Direct Preview Launcher */}
+            <div className="p-4 bg-slate-950 rounded-xl border border-cyan-500/25 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-semibold text-white">
+                    GitHub Cover Page Preview Launcher (<span className="font-mono text-cyan-300">README.md</span>)
+                  </h4>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Clicking the hero cover banner (<span className="font-mono">public/github-cover.svg</span>) on GitHub opens directly into the live sandbox preview.
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {onLaunchPreviewSurface && (
+                    <button
+                      type="button"
+                      onClick={() => onLaunchPreviewSurface('preview')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/45 text-cyan-100 text-xs font-medium cursor-pointer whitespace-nowrap"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Test Preview Launch</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleCopyReadme}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200 cursor-pointer whitespace-nowrap"
+                  >
+                    {copiedReadme ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedReadme ? 'Copied' : 'Copy README.md'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadReadme}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200 cursor-pointer whitespace-nowrap"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="overflow-hidden rounded-lg border border-slate-800 bg-[#050811]">
+                <img
+                  src="/github-cover.svg"
+                  alt="GitHub Cover Page Preview Banner"
+                  className="w-full h-auto block"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <label htmlFor="github-cover-base-url" className="font-semibold text-slate-300">
+                    Live Preview Target Base URL
+                  </label>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCoverBaseUrl('https://ais-pre-l36jlplablyh2erjqwoesh-753226578336.us-west2.run.app')
+                      }
+                      className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 cursor-pointer"
+                    >
+                      Hosted Preview (Cloud Run)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCoverBaseUrl(
+                          `https://${githubConfig.username}.github.io/${githubRepoName}`
+                        )
+                      }
+                      className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer"
+                    >
+                      GitHub Pages
+                    </button>
+                    {cloudflareConfig.deploymentUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setCoverBaseUrl(cloudflareConfig.deploymentUrl || '')}
+                        className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 cursor-pointer"
+                      >
+                        Cloudflare Workers
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <input
+                  id="github-cover-base-url"
+                  type="url"
+                  value={coverBaseUrl}
+                  onChange={(e) => setCoverBaseUrl(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-cyan-200 focus:outline-none focus:border-cyan-500"
+                />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] font-mono">
+                  <div className="p-2 rounded bg-slate-900/90 border border-slate-800 truncate">
+                    <span className="text-slate-500">Preview: </span>
+                    <span className="text-cyan-300">{coverUrls.previewUrl}</span>
+                  </div>
+                  <div className="p-2 rounded bg-slate-900/90 border border-slate-800 truncate">
+                    <span className="text-slate-500">Split: </span>
+                    <span className="text-slate-300">{coverUrls.splitUrl}</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
