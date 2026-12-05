@@ -1,0 +1,180 @@
+{
+  "contract": "AN-CHAOS-BENCH-001",
+  "seed": 1337,
+  "iterations": 1,
+  "timeoutMs": 25000,
+  "startedAtIso": "2026-12-05T07:49:26.137Z",
+  "durationMs": 2161,
+  "verdict": "PASS",
+  "totalScenarios": 11,
+  "passedScenarios": 11,
+  "failedScenarios": 0,
+  "secretLeakDetected": false,
+  "timedOut": false,
+  "domainSummary": {
+    "crypto-parity": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "avgMs": 15
+    },
+    "sandbox-byok": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "avgMs": 1008
+    },
+    "abuse-ssrf": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "avgMs": 39.5
+    },
+    "storage-sql": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "avgMs": 2.5
+    },
+    "genui-uri": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "avgMs": 1
+    },
+    "industry-deploy": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "avgMs": 13
+    }
+  },
+  "scenarios": [
+    {
+      "id": "crypto-jcs-parity",
+      "domain": "crypto-parity",
+      "name": "RFC 8785 JCS Edge Vectors & TS/Python SHA-256 Parity",
+      "iteration": 1,
+      "expectedBoundary": "TS and Python 3 canonicalizers emit identical bytes and SHA-256 hashes for -0.0, 1e-7, 1e-6, UTF-16 sorting, and nested objects.",
+      "observedResult": "3/3 RFC 8785 edge vectors bit-identical across TS & Python (sha=eb725c46265a)",
+      "failClosed": false,
+      "passed": true,
+      "durationMs": 41
+    },
+    {
+      "id": "genui-snippet-sanitization",
+      "domain": "genui-uri",
+      "name": "GenUI Iframe Snippet Script-Breakout Escaping & PWA Manifest Gates",
+      "iteration": 1,
+      "expectedBoundary": "Escapes </script> breakout strings inside streamed JSON artifacts and rejects malformed PWA/AssetLinks payloads.",
+      "observedResult": "scriptBreakoutNeutralized=true, malformedManifestBlocked=true, assetLinksValidation=true",
+      "failClosed": true,
+      "passed": true,
+      "durationMs": 1
+    },
+    {
+      "id": "crypto-unsafe-int-fail-closed",
+      "domain": "crypto-parity",
+      "name": "Unsafe Integer (>2^53-1) & Lone Surrogate Fail-Closed Guard",
+      "iteration": 1,
+      "expectedBoundary": "Reject precision-losing integers >9007199254740991 and unpaired UTF-16 surrogates fail-closed.",
+      "observedResult": "intRejected=true, loneSurrogateRejected=true",
+      "failClosed": true,
+      "passed": true,
+      "durationMs": 0
+    },
+    {
+      "id": "byok-secret-scrubbing",
+      "domain": "sandbox-byok",
+      "name": "BYOK Credential Isolation & Error/Log Secret Redaction",
+      "iteration": 1,
+      "expectedBoundary": "Canary API keys and Bearer tokens injected into sandbox stdout, errors, or Python output are masked before leaving the handler.",
+      "observedResult": "All 4 canary tokens scrubbed from logs/errors",
+      "failClosed": true,
+      "passed": true,
+      "durationMs": 14
+    },
+    {
+      "id": "abuse-replay-origin-auth",
+      "domain": "abuse-ssrf",
+      "name": "Anti-Replay Nonce, CSRF Origin, Role Matrix & Stale Fence Enforcement",
+      "iteration": 1,
+      "expectedBoundary": "First signed request succeeds (200); replayed nonce conflicts (409); cross-origin rejected (403); viewer role denied admin route (403).",
+      "observedResult": "first=200, replay=409, csrf=403, rbac=403, timingSafeEq=true",
+      "failClosed": true,
+      "passed": true,
+      "durationMs": 7
+    },
+    {
+      "id": "storage-sql-rule-s4",
+      "domain": "storage-sql",
+      "name": "Rule S4 Lexical SQL AST Guard Against Injection & Stacked Queries",
+      "iteration": 1,
+      "expectedBoundary": "Allow pure SELECT/WITH queries; block stacked queries (;), DDL/DML writes, and comment-obfuscated mutations.",
+      "observedResult": "safeSelect=true, sqlBlocked=4/4, pathTraversalBlocked=true",
+      "failClosed": true,
+      "passed": true,
+      "durationMs": 1
+    },
+    {
+      "id": "industry-deploy-jsonc-hono-cf",
+      "domain": "industry-deploy",
+      "name": "Industry Deployment Preflight: JSONC Parsing, Hono/CF Drift & Ed25519 Ship Gate",
+      "iteration": 1,
+      "expectedBoundary": "Strips JSONC comments safely, blocks LOCKDOWN ship & D1 binding drift (502/403), and ships clean Hono+CF bundle with verified Ed25519 receipt.",
+      "observedResult": "jsoncUrlOk=true, d1DriftRejected=true, shipVerified=true, lockdownBlocked=true",
+      "failClosed": true,
+      "passed": true,
+      "durationMs": 13
+    },
+    {
+      "id": "sandbox-isolation-timeout",
+      "domain": "sandbox-byok",
+      "name": "VM Sandbox Escape Resistance, Timeout Budget & Oversize Cap",
+      "iteration": 1,
+      "expectedBoundary": "process global unavailable in node:vm; infinite loops terminate cleanly; >64KB payloads rejected.",
+      "observedResult": "globals=undefined:undefined, loopTimedOut=true, oversizeBlocked=true",
+      "failClosed": true,
+      "passed": true,
+      "durationMs": 2002
+    },
+    {
+      "id": "abuse-ssrf-redirect-blocking",
+      "domain": "abuse-ssrf",
+      "name": "SSRF Fail-Closed Guard (Loopback, Metadata IPv6, DNS Rebind & 302 Redirect)",
+      "iteration": 1,
+      "expectedBoundary": "Reject 127.0.0.1, 169.254.169.254, ::ffff:127.0.0.1, file://, DNS rebinding, and 302 redirect -> loopback with HTTP 400.",
+      "observedResult": "direct=5/5, dnsRebindBlocked=true, redirectHopBlocked=true",
+      "failClosed": true,
+      "passed": true,
+      "durationMs": 72
+    },
+    {
+      "id": "storage-ledger-tamper",
+      "domain": "storage-sql",
+      "name": "Tamper-Evident SHA-256 Hash-Chained Ledger Verification",
+      "iteration": 1,
+      "expectedBoundary": "Valid 4-entry chain verifies cleanly; mutating entry #1 triggers deterministic verification failure at sequenceId 1.",
+      "observedResult": "clean=true, tamperDetected=true, failedAt=1",
+      "failClosed": true,
+      "passed": true,
+      "durationMs": 4
+    },
+    {
+      "id": "crypto-ed25519-rotation-tamper",
+      "domain": "crypto-parity",
+      "name": "Ed25519 Key Rotation Chain & Tampered Receipt Rejection",
+      "iteration": 1,
+      "expectedBoundary": "Key rotation dual-signs transition cleanly; historical receipts validate; 1-byte payload tampering fails closed.",
+      "observedResult": "preValid=true, oldKeyVerifiedPostRotation=true, rotDualValid=true, tamperedRejected=true",
+      "failClosed": true,
+      "passed": true,
+      "durationMs": 4
+    }
+  ],
+  "crossRuntimeExtras": {
+    "pythonUnittestPassed": true,
+    "pythonExitCode": 0,
+    "flutterIngressBridgeContractValid": true
+  }
+}

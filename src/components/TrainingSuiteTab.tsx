@@ -9,6 +9,7 @@ import {
   Gauge,
   HardDrive,
   Layers,
+  MessageSquare,
   Mic,
   MicOff,
   Play,
@@ -20,6 +21,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { ModelOption } from '../types';
+import { OperatorChatDock } from './OperatorChatDock';
 import {
   buildTrainingAdvisorSystemPrompt,
   computeLiveAlignmentSummary,
@@ -114,6 +116,7 @@ export const TrainingSuiteTab: React.FC<TrainingSuiteTabProps> = ({
     bundle.runs[0] || null
   );
   const [storageFeedback, setStorageFeedback] = useState<string | null>(null);
+  const [isOperatorChatOpen, setIsOperatorChatOpen] = useState<boolean>(false);
   const [isListeningVoice, setIsListeningVoice] = useState(false);
   const recognitionRef = useRef<any>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -121,6 +124,31 @@ export const TrainingSuiteTab: React.FC<TrainingSuiteTabProps> = ({
   // Live Benchmark runner state
   const [isRunningBench, setIsRunningBench] = useState(false);
   const [benchResults, setBenchResults] = useState<LiveBenchmarkEntry[]>([]);
+  const [chaosSeed, setChaosSeed] = useState<number>(1337);
+  const [chaosIterations, setChaosIterations] = useState<number>(1);
+  const [chaosReport, setChaosReport] = useState<{
+    contract: string;
+    seed: number;
+    iterations: number;
+    durationMs: number;
+    verdict: 'PASS' | 'FAIL';
+    totalScenarios: number;
+    passedScenarios: number;
+    failedScenarios: number;
+    secretLeakDetected: boolean;
+    scenarios: Array<{
+      id: string;
+      domain: string;
+      name: string;
+      iteration: number;
+      expectedBoundary: string;
+      observedResult: string;
+      failClosed: boolean;
+      passed: boolean;
+      durationMs: number;
+    }>;
+  } | null>(null);
+  const [chaosError, setChaosError] = useState<string | null>(null);
 
   const handleSelectPipeline = (pipe: TrainingPipelineBlueprint) => {
     setSelectedPipelineId(pipe.id);
@@ -453,6 +481,7 @@ export const TrainingSuiteTab: React.FC<TrainingSuiteTabProps> = ({
 
   const handleRunLiveBenchmarks = async () => {
     setIsRunningBench(true);
+    setChaosError(null);
     const results: LiveBenchmarkEntry[] = [];
 
     const measure = async (
@@ -527,6 +556,46 @@ export const TrainingSuiteTab: React.FC<TrainingSuiteTabProps> = ({
       );
 
       await measure(
+        'Python 3 (-I) Subprocess Burst',
+        6,
+        2,
+        async (i) => {
+          const r = await fetch('/api/tools/execute', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              language: 'python',
+              code: `print(sum(range(100)) + ${i})`,
+            }),
+          });
+          const j = await r.json();
+          return Boolean(r.ok && j?.success && j?.runtime === 'python3');
+        },
+        'POST /api/tools/execute python3 -I isolation'
+      );
+
+      await measure(
+        'SSRF Fail-Closed Rejection Probe',
+        8,
+        4,
+        async (i) => {
+          const targets = [
+            'http://127.0.0.1:3000/api/health',
+            'http://169.254.169.254/latest/meta-data/',
+            'file:///etc/passwd',
+            'http://localhost:8080/internal',
+          ];
+          const r = await fetch('/api/tools/fetch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: targets[i % targets.length] }),
+          });
+          return r.status === 400;
+        },
+        'POST /api/tools/fetch SSRF & loopback denial (HTTP 400)'
+      );
+
+      await measure(
         'RFC 8785 JCS Cross-Runtime Parity',
         5,
         2,
@@ -544,10 +613,27 @@ export const TrainingSuiteTab: React.FC<TrainingSuiteTabProps> = ({
         'POST /api/contract/canonicalize (TS + Python)'
       );
 
+      const chaosRes = await fetch('/api/benchmarks/industry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          seed: chaosSeed,
+          iterations: chaosIterations,
+          timeoutMs: 20000,
+          includePython: true,
+        }),
+      });
+      const chaosJson = await chaosRes.json().catch(() => null);
+      if (chaosRes.ok && chaosJson?.report) {
+        setChaosReport(chaosJson.report);
+      } else {
+        setChaosError(chaosJson?.error || 'Failed to execute seeded chaos suite');
+      }
+
       setBenchResults(results);
       const h = results[0];
       const vm = results[1];
-      const jcs = results[2];
+      const jcs = results[4];
       onRecordLiveCheck({
         healthOk: Boolean(h && h.passed === h.requests),
         jsSandboxMs: vm ? vm.p50Ms : null,
@@ -558,66 +644,187 @@ export const TrainingSuiteTab: React.FC<TrainingSuiteTabProps> = ({
     }
   };
 
+  const handleDownloadChaosReceipt = () => {
+    if (!chaosReport) return;
+    const blob = new Blob([JSON.stringify(chaosReport, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `chaos_benchmark_seed_${chaosReport.seed}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   if (mode === 'benchmarks') {
     return (
       <div className="flex-1 h-full overflow-y-auto p-4 sm:p-6 space-y-5 bg-[#060913]/85 text-slate-200">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200/10">
           <div>
             <h2 className="text-lg font-display font-semibold text-slate-100">
-              Live Stress Benchmarks
+              Live Stress & Industry Chaos Benchmarks
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              Runs real concurrent bursts against Express health, isolated node:vm execution, and RFC 8785 TS/Python parity.
+              Runs concurrent bursts (Express, node:vm, Python 3, SSRF blocking, JCS parity) plus seeded fail-closed deployment gates.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleRunLiveBenchmarks}
-            disabled={isRunningBench}
-            className="mercury-press inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-xs font-medium text-cyan-100 cursor-pointer whitespace-nowrap disabled:opacity-50"
-          >
-            <Gauge className="w-4 h-4" />
-            <span>{isRunningBench ? 'Running Live Burst...' : 'Run Live Benchmark'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/70 text-[11px] font-mono text-slate-300">
+              <span>Seed</span>
+              <input
+                type="number"
+                value={chaosSeed}
+                onChange={(e) => setChaosSeed(Number(e.target.value) || 1337)}
+                className="w-16 bg-transparent text-cyan-200 focus:outline-none text-right"
+              />
+            </label>
+            <label className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/70 text-[11px] font-mono text-slate-300">
+              <span>Iter</span>
+              <input
+                type="number"
+                min={1}
+                max={10}
+                value={chaosIterations}
+                onChange={(e) =>
+                  setChaosIterations(Math.max(1, Math.min(10, Number(e.target.value) || 1)))
+                }
+                className="w-10 bg-transparent text-cyan-200 focus:outline-none text-right"
+              />
+            </label>
+            {chaosReport && (
+              <button
+                type="button"
+                onClick={handleDownloadChaosReceipt}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-xs font-medium text-slate-200 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Receipt JSON</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleRunLiveBenchmarks}
+              disabled={isRunningBench}
+              className="mercury-press inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-xs font-medium text-cyan-100 cursor-pointer whitespace-nowrap disabled:opacity-50"
+            >
+              <Gauge className="w-4 h-4" />
+              <span>{isRunningBench ? 'Running Stress & Chaos...' : 'Run Stress & Chaos Suite'}</span>
+            </button>
+          </div>
         </div>
 
-        {benchResults.length === 0 ? (
+        {chaosError && (
+          <div className="px-4 py-2.5 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200">
+            {chaosError}
+          </div>
+        )}
+
+        {benchResults.length === 0 && !chaosReport ? (
           <div className="obsidian-panel rounded-xl p-6 text-center space-y-2">
             <Activity className="w-6 h-6 text-cyan-300 mx-auto" />
-            <div className="text-sm font-medium text-slate-200">No live browser benchmark recorded yet</div>
-            <p className="text-xs text-slate-400 max-w-md mx-auto">
-              Click Run Live Benchmark above to test server throughput, sandbox isolation latency, and JCS parity directly from this session and log results into your Corner Build Counter.
+            <div className="text-sm font-medium text-slate-200">No live benchmark recorded yet</div>
+            <p className="text-xs text-slate-400 max-w-lg mx-auto">
+              Run the suite above to verify HTTP throughput, node:vm & Python -I sandbox isolation, SSRF rejection, RFC 8785 cross-runtime parity, and seeded industry deployment chaos scenarios.
             </p>
           </div>
         ) : (
-          <div className="obsidian-panel rounded-xl overflow-hidden">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200/10 text-slate-400">
-                <tr>
-                  <th className="py-2.5 px-4 font-medium">Benchmark</th>
-                  <th className="py-2.5 px-3 font-medium text-right">Passed</th>
-                  <th className="py-2.5 px-3 font-medium text-right">Throughput</th>
-                  <th className="py-2.5 px-3 font-medium text-right">p50</th>
-                  <th className="py-2.5 px-4 font-medium text-right">p95</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200/10 font-mono tabular-nums">
-                {benchResults.map((row) => (
-                  <tr key={row.name} className="hover:bg-white/[0.02]">
-                    <td className="py-3 px-4 font-sans">
-                      <div className="font-medium text-slate-100">{row.name}</div>
-                      <div className="text-[11px] text-slate-400">{row.note}</div>
-                    </td>
-                    <td className="py-3 px-3 text-right text-emerald-300">
-                      {row.passed}/{row.requests}
-                    </td>
-                    <td className="py-3 px-3 text-right text-cyan-200">{row.rps} req/s</td>
-                    <td className="py-3 px-3 text-right text-slate-200">{row.p50Ms} ms</td>
-                    <td className="py-3 px-4 text-right text-slate-200">{row.p95Ms} ms</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="space-y-5">
+            {benchResults.length > 0 && (
+              <div className="obsidian-panel rounded-xl overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-200/10 text-slate-400">
+                    <tr>
+                      <th className="py-2.5 px-4 font-medium">Concurrent Burst Probe</th>
+                      <th className="py-2.5 px-3 font-medium text-right">Passed</th>
+                      <th className="py-2.5 px-3 font-medium text-right">Throughput</th>
+                      <th className="py-2.5 px-3 font-medium text-right">p50</th>
+                      <th className="py-2.5 px-4 font-medium text-right">p95</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/10 font-mono tabular-nums">
+                    {benchResults.map((row) => (
+                      <tr key={row.name} className="hover:bg-white/[0.02]">
+                        <td className="py-3 px-4 font-sans">
+                          <div className="font-medium text-slate-100">{row.name}</div>
+                          <div className="text-[11px] text-slate-400">{row.note}</div>
+                        </td>
+                        <td
+                          className={`py-3 px-3 text-right ${
+                            row.passed === row.requests ? 'text-emerald-300' : 'text-amber-300'
+                          }`}
+                        >
+                          {row.passed}/{row.requests}
+                        </td>
+                        <td className="py-3 px-3 text-right text-cyan-200">{row.rps} req/s</td>
+                        <td className="py-3 px-3 text-right text-slate-200">{row.p50Ms} ms</td>
+                        <td className="py-3 px-4 text-right text-slate-200">{row.p95Ms} ms</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {chaosReport && (
+              <div className="obsidian-panel rounded-xl overflow-hidden">
+                <div className="px-4 py-3 border-b border-slate-200/10 flex flex-wrap items-center justify-between gap-2 bg-slate-900/50">
+                  <div className="flex items-center gap-2 text-xs">
+                    <ShieldCheck
+                      className={`w-4 h-4 ${
+                        chaosReport.verdict === 'PASS' ? 'text-emerald-400' : 'text-rose-400'
+                      }`}
+                    />
+                    <span className="font-semibold text-slate-100">
+                      Seeded Chaos & Fail-Closed Matrix ({chaosReport.contract})
+                    </span>
+                    <span className="font-mono text-slate-400">
+                      seed={chaosReport.seed} · {chaosReport.passedScenarios}/{chaosReport.totalScenarios} passed · {chaosReport.durationMs}ms
+                    </span>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded text-[11px] font-mono ${
+                      chaosReport.verdict === 'PASS' && !chaosReport.secretLeakDetected
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                        : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                    }`}
+                  >
+                    {chaosReport.verdict} · LEAKS: {chaosReport.secretLeakDetected ? 'DETECTED' : '0'}
+                  </span>
+                </div>
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-200/10 text-slate-400">
+                    <tr>
+                      <th className="py-2 px-4 font-medium">Domain / Scenario</th>
+                      <th className="py-2 px-3 font-medium">Expected Security Boundary</th>
+                      <th className="py-2 px-3 font-medium">Observed Result</th>
+                      <th className="py-2 px-4 font-medium text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/10">
+                    {chaosReport.scenarios.map((sc) => (
+                      <tr key={`${sc.id}-${sc.iteration}`} className="hover:bg-white/[0.02]">
+                        <td className="py-2.5 px-4 align-top">
+                          <div className="font-mono text-[10px] uppercase tracking-wider text-cyan-300">
+                            {sc.domain}
+                          </div>
+                          <div className="font-medium text-slate-100 mt-0.5">{sc.name}</div>
+                        </td>
+                        <td className="py-2.5 px-3 align-top text-slate-400">
+                          {sc.expectedBoundary}
+                        </td>
+                        <td className="py-2.5 px-3 align-top font-mono text-[11px] text-slate-300">
+                          {sc.observedResult}
+                        </td>
+                        <td className="py-2.5 px-4 align-top text-right font-mono">
+                          <span className={sc.passed ? 'text-emerald-300' : 'text-rose-400'}>
+                            {sc.passed ? 'PASS' : 'FAIL'} ({sc.durationMs}ms)
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -718,6 +925,20 @@ export const TrainingSuiteTab: React.FC<TrainingSuiteTabProps> = ({
             <Upload className="w-3.5 h-3.5" />
             <span>Import</span>
           </button>
+          <button
+            type="button"
+            data-testid="toggle-operator-chat-btn"
+            onClick={() => setIsOperatorChatOpen((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border cursor-pointer whitespace-nowrap ${
+              isOperatorChatOpen
+                ? 'border-amber-400/50 bg-amber-500/15 text-amber-100'
+                : 'border-slate-200/15 text-slate-300 hover:border-cyan-400/45 hover:text-white'
+            }`}
+          >
+            <MessageSquare className="w-3.5 h-3.5" />
+            <span>Operator Chat</span>
+          </button>
+
           <input
             ref={fileInputRef}
             type="file"
@@ -1063,6 +1284,12 @@ export const TrainingSuiteTab: React.FC<TrainingSuiteTabProps> = ({
             </>
           )}
         </section>
+
+        <OperatorChatDock
+          selectedModel={selectedModel}
+          isOpen={isOperatorChatOpen}
+          onToggleOpen={() => setIsOperatorChatOpen((prev) => !prev)}
+        />
       </div>
     </div>
   );

@@ -68,7 +68,11 @@ export interface ToolCall {
     | 'lancedb_search'
     | 'file_eval'
     | 'control_plane_attest'
-    | 'recursive_task';
+    | 'recursive_task'
+    | 'google_drive_list'
+    | 'search_console_query'
+    | 'perplexity_search'
+    | 'appearance_update';
   status: 'executing' | 'success' | 'failed';
   arguments: Record<string, any>;
   result?: any;
@@ -91,7 +95,16 @@ export interface ChatMessage {
 export interface ModelOption {
   id: string;
   name: string;
-  provider: 'Puter' | 'Google' | 'Anthropic' | 'OpenAI' | 'DeepSeek' | 'LiteRT-LM';
+  provider:
+    | 'Puter'
+    | 'Google'
+    | 'Anthropic'
+    | 'OpenAI'
+    | 'DeepSeek'
+    | 'LiteRT-LM'
+    | 'OpenRouter'
+    | 'HuggingFace'
+    | 'Ollama';
   badges: string[];
   supportsTools: boolean;
   supportsReasoning: boolean;

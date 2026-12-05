@@ -148,6 +148,28 @@ export interface McpHandoffSession {
   status: 'ACTIVE' | 'HANDOFF_COMPLETED' | 'CHECKPOINT_SAVED';
 }
 
+export type Capability =
+  | 'canary'
+  | 'sanitizer'
+  | 'allocator'
+  | 'google_drive'
+  | 'search_console'
+  | 'perplexity'
+  | 'appearance_control'
+  | 'code_sandbox'
+  | 'jcs_parity';
+
+export interface WorkerAgent {
+  id: string;
+  name: string;
+  role: string;
+  capability: Capability;
+  connectorId?: 'google_drive' | 'search_console' | 'perplexity';
+  maxConcurrency: number;
+  failClosed: boolean;
+  description: string;
+}
+
 // 5. On-Device Inference & Ultra Engine
 export interface DualInferenceConfig {
   device: 'iPad A16 (6 GB RAM)';

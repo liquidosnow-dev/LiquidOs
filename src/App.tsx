@@ -155,6 +155,10 @@ import {
 import { resolveInitialLaunchTarget } from './utils/previewLaunch';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { SystemStatus } from './components/core/SystemStatus';
+import type { AuthModalMode } from './components/AuthModal';
+const AuthModal = lazy(() =>
+  import('./components/AuthModal').then((m) => ({ default: m.AuthModal }))
+);
 import { useFirebase, type CloudProjectSummary } from './contexts/FirebaseContext';
 import { SpatialNavigation } from './components/core/SpatialNavigation';
 const LivePresentationStudio = lazy(() =>
@@ -314,6 +318,39 @@ const AVAILABLE_MODELS: ModelOption[] = [
     supportsVision: false,
     supportsThinkingHigh: false,
     description: 'Multilingual on-device text-to-speech engine supporting EN, ES, FR, IT, PT, HI, JA, ZH.',
+  },
+  {
+    id: 'meta-llama/llama-3.3-70b-instruct:free',
+    name: 'Llama 3.3 70B (OpenRouter)',
+    provider: 'OpenRouter',
+    badges: ['Llama 3.3', 'OpenRouter'],
+    supportsTools: false,
+    supportsReasoning: true,
+    supportsVision: false,
+    supportsThinkingHigh: false,
+    description: 'OpenRouter hosted Llama 3.3 70B Instruct routed through server environment key.',
+  },
+  {
+    id: 'meta-llama/Llama-3.1-8B-Instruct',
+    name: 'Llama 3.1 8B (Hugging Face)',
+    provider: 'HuggingFace',
+    badges: ['Llama 3.1', 'HF Router'],
+    supportsTools: false,
+    supportsReasoning: false,
+    supportsVision: false,
+    supportsThinkingHigh: false,
+    description: 'Hugging Face Router inference for open-weight Llama & Qwen models.',
+  },
+  {
+    id: 'llama3.2:latest',
+    name: 'Local Llama (Ollama / LM Studio)',
+    provider: 'Ollama',
+    badges: ['Loopback', 'Local GPU'],
+    supportsTools: false,
+    supportsReasoning: false,
+    supportsVision: false,
+    supportsThinkingHigh: false,
+    description: 'Local Ollama or LM Studio loopback inference server on 127.0.0.1.',
   },
 ];
 
@@ -1827,6 +1864,10 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
   const [isKineticMonolithOpen, setIsKineticMonolithOpen] = useState(false);
   const [isSourceInventoryOpen, setIsSourceInventoryOpen] = useState(false);
   const [isModelAllowlistOpen, setIsModelAllowlistOpen] = useState(false);
+  const [authModalState, setAuthModalState] = useState<{
+    isOpen: boolean;
+    mode: AuthModalMode;
+  }>({ isOpen: false, mode: 'signin' });
   const [realistSuiteModal, setRealistSuiteModal] = useState<{
     isOpen: boolean;
     pillar: EcosystemPillarId;
@@ -2863,10 +2904,10 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
         cloudProjects={cloudProjects}
         isCloudSyncing={isCloudSyncing}
         onGoogleSignIn={() => {
-          void signInWithFirebase();
+          setAuthModalState({ isOpen: true, mode: 'signin' });
         }}
         onGoogleSignOut={() => {
-          void signOutFirebaseUser();
+          setAuthModalState({ isOpen: true, mode: 'signout' });
         }}
         onSaveProjectToCloud={() =>
           saveActiveProjectToCloud(project, computeProjectWatermark(project.id, project.name))
@@ -3418,6 +3459,18 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
           <EnterpriseMcpModal
             isOpen={isEnterpriseMcpOpen}
             onClose={() => setIsEnterpriseMcpOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* Firebase Email / Google Authentication & Two-Step Sign Out Modal */}
+      {authModalState.isOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            isOpen={authModalState.isOpen}
+            initialMode={authModalState.mode}
+            pendingSyncCount={pendingSyncFiles.length}
+            onClose={() => setAuthModalState((prev) => ({ ...prev, isOpen: false }))}
           />
         </Suspense>
       )}

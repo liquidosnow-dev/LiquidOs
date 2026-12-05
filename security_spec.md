@@ -1,30 +1,32 @@
-# LiquidOS ONE Firestore Security Specification (Phase 0)
+# LiquidOS ONE — Firestore Security Specification
 
-## 1. Data Invariants
-1. **Default-Deny Safety Net**: Every path not explicitly matched under `/databases/{database}/documents` must deny all `read` and `write` operations.
-2. **Verified Identity Ownership**: All writes require `request.auth != null && request.auth.token.email_verified == true`. Every user-scoped resource requires `userId == request.auth.uid` and `incoming().ownerId == request.auth.uid` (or `incoming().uid == request.auth.uid`).
-3. **Master Gate Parent Anchor**: Subcollections (`/users/{userId}/private/{docId}`, `/users/{userId}/training_suites/{suiteId}`, `/users/{userId}/projects/{projectId}`) cannot be created or accessed unless the non-PII parent anchor `/users/{userId}` exists with `accountState == 'active'`.
-4. **PII Split Isolation**: Email, displayName, and photoURL never appear on `/users/{userId}`; they live strictly in `/users/{userId}/private/info` (`docId == 'info'`), readable only by the owner (`get` only, `list` denied).
-5. **Path Variable Hardening & Bounded Arrays**: All document IDs (`userId`, `docId`, `suiteId`, `projectId`) must satisfy `^[a-zA-Z0-9_\\-]+$` and `.size() <= 128`. All strings enforce explicit `.size()` ceilings matching `firebase-blueprint.json`. Lists are strictly bounded (`activeDayKeys.size() <= 366`, `pipelines.size() <= 20`, `runs.size() <= 30`, `files.size() <= 40`) with element-level type checks on index `0` when non-empty.
-6. **Immutability & Server Timestamps**: `uid`, `ownerId`, `suiteId`, `projectId`, and `createdAt` are immutable after creation. `createdAt == request.time` on create; `updatedAt == request.time` on create and update.
-7. **Action-Based Update Allowlisting**: Every `allow update` begins with `isValid[Entity](incoming())` and checks `incoming().diff(existing()).affectedKeys().hasOnly([...])`.
-8. **Query Trust Prevention**: `allow list` never uses `get()` or `exists()` and explicitly enforces `resource.data.ownerId == request.auth.uid`.
+## Phase 0 Security Invariants
+1. **Default Deny**: All unmatched paths explicitly deny `read, write`. Top-level un-scoped `/private`, `/training_suites`, `/projects`, `/preferences`, `/connectors`, `/chat_threads` are explicitly denied.
+2. **Email Verification Gate**: All writes (and PII/preferences/connector/chat reads) require `request.auth != null && request.auth.token.email_verified == true`.
+3. **Owner & Active Account Isolation**: All user subcollections require `request.auth.uid == userId` AND `get(/databases/$(database)/documents/users/$(userId)).data.accountState == 'active'`.
+4. **No PII on Root User Document**: `/users/{userId}` holds only `uid`, `accountState`, `createdAt`, `updatedAt`. All PII (`email`, `displayName`, `photoURL`) is confined strictly to `/users/{userId}/private/info`.
+5. **No Connector Secrets in Firestore**: `/users/{userId}/connectors/{connectorId}` permits only non-secret status metadata (`status`, `label`, `keyLast4`, `itemCount`, `lastCheckedAt`). Any client payload attempting to persist `token`, `apiKey`, `secret`, `refreshToken`, or `cipherText` fails strict `hasOnly(...)` key validation.
+6. **Immutable Ownership & Timestamps**:
+   - `createdAt == request.time` enforced on create; `createdAt` immutable on update.
+   - `updatedAt == request.time` enforced on create and update.
+   - `uid`, `ownerId`, `suiteId`, `projectId`, `connectorId`, `prefId`, `threadId`, `messageId` are immutable after create and must match their path parameters.
+7. **List Query Safety**: Every `allow list` evaluates owner/path ownership (`request.auth.uid == userId`) cleanly without unbounded collection-group exposure.
 
 ---
 
-## 2. The "Dirty Dozen" Adversarial Payloads
+## "Dirty Dozen" Attack Payloads (Fail-Closed Rejection Matrix)
 
-| # | Attack Vector | Target Path | Malicious Payload / Context | Expected Result |
-|---|---------------|-------------|-----------------------------|-----------------|
-| 1 | Unauthenticated Write | `/users/user_a/projects/proj_1` | `request.auth = null` | `PERMISSION_DENIED` |
-| 2 | Unverified Email Spoof | `/users/user_a/private/info` | `auth.uid = 'user_a'`, `token.email_verified = false` | `PERMISSION_DENIED` |
-| 3 | Cross-Tenant Owner Spoof | `/users/user_a/training_suites/workspace_primary` | `auth.uid = 'user_b'`, `ownerId = 'user_a'` | `PERMISSION_DENIED` |
-| 4 | Body `ownerId` Hijack | `/users/user_a/projects/proj_1` | `auth.uid = 'user_a'`, `ownerId = 'user_victim'` | `PERMISSION_DENIED` |
-| 5 | Orphaned Child Without Parent Anchor | `/users/user_a/training_suites/workspace_primary` | `/users/user_a` missing (`exists == false`) | `PERMISSION_DENIED` |
-| 6 | Shadow / Ghost Field Injection (`isAdmin`) | `/users/user_a` | `{ uid: 'user_a', accountState: 'active', isAdmin: true, ... }` | `PERMISSION_DENIED` |
-| 7 | Path ID Poisoning (1.5 KB / Invalid Chars) | `/users/user_a/projects/bad$id..` | `projectId = "bad$id.." + "a".repeat(200)` | `PERMISSION_DENIED` |
-| 8 | Timestamp Forgery (`createdAt != request.time`) | `/users/user_a/projects/proj_1` | `createdAt = 1700000000` (client int instead of `request.time`) | `PERMISSION_DENIED` |
-| 9 | Immutable `ownerId` / `createdAt` Mutation | `/users/user_a/training_suites/workspace_primary` | Update mutating `ownerId` or `createdAt` | `PERMISSION_DENIED` |
-| 10 | Unbounded Array Exhaustion (`pipelines.size() > 20`) | `/users/user_a/training_suites/workspace_primary` | `pipelines` array with 25 items | `PERMISSION_DENIED` |
-| 11 | Array Element Type Poisoning (`files[0]` is string) | `/users/user_a/projects/proj_1` | `files: ["malicious_string"]` | `PERMISSION_DENIED` |
-| 12 | Cross-User PII Read / Blanket List | `/users/user_a/private/info` & `list` | `auth.uid = 'user_b'` attempting `get` or `list` | `PERMISSION_DENIED` |
+| # | Attack Vector | Target Path | Payload / Precondition | Expected Rule Verdict |
+|---|---|---|---|---|
+| 1 | **Null-Resource Create Bug / Ownership Spoof** | `/users/u1/projects/p1` | `create` with `{ ownerId: "attacker" }` | **DENY** (`ownerId != request.auth.uid`) |
+| 2 | **Unverified Email Write** | `/users/u1` | `create` with `token.email_verified == false` | **DENY** (`isVerifiedUser()` fails) |
+| 3 | **Cross-Tenant Read / List** | `/users/u2/projects/p1` | Authenticated as `u1` reading `u2` | **DENY** (`uid != userId`) |
+| 4 | **PII Smuggling on Root Doc** | `/users/u1` | `create` with `{ uid: "u1", accountState: "active", email: "x@y.z", ... }` | **DENY** (`hasOnly` rejects extra `email`) |
+| 5 | **Secret / API Key Persistence in Firestore** | `/users/u1/connectors/perplexity` | `create` with `{ ..., apiKey: "pplx-secret" }` | **DENY** (`hasOnly` rejects `apiKey`) |
+| 6 | **Privilege Escalation via Account State Tampering** | `/users/u1` | `update` setting `accountState: "admin"` | **DENY** (`accountState in ['active']` / immutable transition) |
+| 7 | **Owner Reassignment Attack** | `/users/u1/projects/p1` | `update` modifying `ownerId` from `u1` to `u2` | **DENY** (`ownerId` immutable + `affectedKeys().hasOnly(...)`) |
+| 8 | **Timestamp Backdating / Forgery** | `/users/u1/chat_threads/t1` | `create` with `createdAt: "2020-01-01T00:00:00Z"` | **DENY** (`createdAt == request.time` fails) |
+| 9 | **Path ID Traversal / Oversized Doc ID** | `/users/u1/projects/../../admin` | Path ID containing `.` or `..` or `>128` chars | **DENY** (`isValidId()` regex mismatch) |
+| 10 | **Payload Exhaustion / Unbounded String** | `/users/u1/chat_threads/t1/messages/m1` | `content` > 32768 chars or `sender: "root"` | **DENY** (size and enum check fail) |
+| 11 | **Suspended Account Bypass** | `/users/u1/training_suites/s1` | User root doc has `accountState == "suspended"` | **DENY** (`parentAccountActive(userId)` fails) |
+| 12 | **Unscoped Top-Level Access** | `/private/info` | Direct read/write outside `/users/{userId}` | **DENY** (explicitly `if false`, no undefined `userId`) |

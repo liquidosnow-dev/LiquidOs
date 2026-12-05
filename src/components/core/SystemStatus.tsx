@@ -138,14 +138,22 @@ export const SystemStatus: React.FC<SystemStatusProps> = ({
             }
           >
             <span
-              className="w-7 h-7 rounded-full flex items-center justify-center border border-slate-200/40 bg-slate-950 shrink-0"
+              className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center border border-slate-200/40 bg-slate-950 shrink-0 relative"
               style={{
                 background:
                   'radial-gradient(circle at 32% 28%, #f8fafc 0%, #67e8f9 25%, #0f172a 70%, #020617 100%)',
                 boxShadow: '0 0 14px -2px rgba(52,211,153,0.5)',
               }}
             >
-              <span className="w-2.5 h-2.5 rounded-full bg-slate-950/85 border border-cyan-200/60" />
+              <img
+                src="/pipeline-operator-mark.jpg"
+                alt=""
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).style.display = 'none';
+                }}
+              />
             </span>
             <span className="text-xs sm:text-sm font-semibold tracking-[0.14em] text-slate-100 hidden sm:inline whitespace-nowrap">
               LIQUID <span className="text-cyan-300">OS</span>

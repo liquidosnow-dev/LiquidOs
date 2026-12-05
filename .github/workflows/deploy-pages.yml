@@ -24,7 +24,21 @@ jobs:
         with:
           node-version: 20
           cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: npm ci
+      - name: TypeScript typecheck gate
+        run: npm run lint
+      - name: Vitest parity & tool server function suite
+        run: npm test
+      - name: Seeded cross-runtime chaos & security benchmark gate
+        run: npm run chaos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chaos-benchmark-receipt
+          path: artifacts/chaos_benchmark_receipt.json
       - name: Build static preview mirror
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/

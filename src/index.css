@@ -348,6 +348,72 @@
   .los-vortex-spin-reverse {
     animation: los-spin-reverse 26s linear infinite;
   }
+
+  /* Reduced-motion-safe subtle shimmer utility */
+  .liquid-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .liquid-shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(226, 232, 240, 0.08) 50%,
+      transparent 100%
+    );
+    animation: liquid-shimmer-sweep 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    pointer-events: none;
+  }
+}
+
+:root[data-appearance-density="compact"] .los-density-pad {
+  padding: 0.625rem;
+}
+
+:root[data-appearance-accent="amber"] {
+  --los-accent-hex: #f59e0b;
+  --los-accent-rgb: 245, 158, 11;
+}
+
+:root[data-appearance-accent="magenta"] {
+  --los-accent-hex: #d946ef;
+  --los-accent-rgb: 217, 70, 239;
+}
+
+:root[data-appearance-accent="emerald"] {
+  --los-accent-hex: #34d399;
+  --los-accent-rgb: 52, 211, 153;
+}
+
+:root[data-appearance-accent="slate"] {
+  --los-accent-hex: #94a3b8;
+  --los-accent-rgb: 148, 163, 184;
+}
+
+:root[data-appearance-accent="cyan"],
+:root:not([data-appearance-accent]) {
+  --los-accent-hex: #22d3ee;
+  --los-accent-rgb: 34, 211, 238;
+}
+
+:root[data-appearance-contrast="high-contrast"] {
+  --mercury-bg: #020307;
+  --obsidian-surface: rgba(6, 9, 17, 0.96);
+  --obsidian-hairline: rgba(241, 245, 249, 0.26);
+}
+
+@keyframes liquid-shimmer-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 @keyframes los-spin {
@@ -422,14 +488,30 @@
   }
 }
 
-/* Reduced Motion Accessibility Guarantee */
+/* Reduced Motion Accessibility Guarantee (OS preference + AppearanceProvider toggle) */
+:root[data-reduced-motion="true"] .mercury-caustic-drift,
+:root[data-reduced-motion="true"] .mercury-caustic-drift-active,
+:root[data-reduced-motion="true"] .galactic-orb,
+:root[data-reduced-motion="true"] .los-vortex-spin-slow,
+:root[data-reduced-motion="true"] .los-vortex-spin-reverse,
+:root[data-reduced-motion="true"] .liquid-shimmer::after,
+:root[data-shimmer-enabled="false"] .liquid-shimmer::after {
+  animation: none !important;
+  display: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mercury-caustic-drift,
   .mercury-caustic-drift-active,
   .galactic-orb,
   .los-vortex-spin-slow,
-  .los-vortex-spin-reverse {
+  .los-vortex-spin-reverse,
+  .liquid-shimmer::after {
     animation: none !important;
+  }
+
+  .liquid-shimmer::after {
+    display: none !important;
   }
 
   .mercury-edge-glint {

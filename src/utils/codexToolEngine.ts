@@ -589,6 +589,80 @@ export async function runCodexPuterChat(options: RunCodexChatOptions): Promise<R
     }
   }
 
+  // OpenRouter, Hugging Face Router, and Local Loopback Ollama / LM Studio routing
+  if (
+    selectedModel.provider === 'OpenRouter' ||
+    selectedModel.provider === 'HuggingFace' ||
+    selectedModel.provider === 'Ollama'
+  ) {
+    if (!fetchFn) {
+      throw new Error('fetch is unavailable for Llama provider routing');
+    }
+    const providerKey =
+      selectedModel.provider === 'OpenRouter'
+        ? 'openrouter'
+        : selectedModel.provider === 'HuggingFace'
+        ? 'huggingface'
+        : 'ollama';
+
+    const llamaMessages = [
+      {
+        role: 'system' as const,
+        content: [
+          'You are Codex inside LiquidOS ONE.',
+          persona ? `Active Persona: ${persona}.` : '',
+          workspaceFiles.length > 0
+            ? `Workspace Files: ${workspaceFiles.map((f) => f.path).slice(0, 16).join(', ')}.`
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      },
+      ...history.slice(-8).map((m) => ({
+        role: (m.sender === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
+        content: m.content,
+      })),
+      { role: 'user' as const, content: promptText },
+    ];
+
+    const llamaRes = await fetchFn('/api/providers/llama/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider: providerKey,
+        model: selectedModel.id,
+        messages: llamaMessages,
+        temperature: settings.temperature,
+        maxTokens: settings.maxOutput,
+      }),
+    });
+
+    const llamaJson = await llamaRes.json().catch(() => ({}));
+    if (!llamaRes.ok || !llamaJson?.ok) {
+      throw new Error(
+        llamaJson?.error || `${selectedModel.provider} inference failed (HTTP ${llamaRes.status}).`
+      );
+    }
+
+    const replyText = String(llamaJson.text || '');
+    const extracted = extractFilesFromResponse(replyText);
+    for (const f of extracted.files) {
+      const { toolCall } = await dispatchCodexToolCall(
+        'create_file',
+        { path: f.path, content: f.content, language: f.language },
+        { fetchFn, onCreateFile: recordCreatedFile }
+      );
+      toolCalls.push(toolCall);
+    }
+
+    return {
+      replyText,
+      toolCalls,
+      generatedFiles: Array.from(createdFilesMap.values()),
+      runtimeUsed: 'server-chat',
+    };
+  }
+
   // Fallback / server-backed Codex endpoint (/api/ai/chat)
   if (!fetchFn) {
     throw new Error('fetch is unavailable for server chat fallback');

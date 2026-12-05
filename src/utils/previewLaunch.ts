@@ -38,8 +38,8 @@ function isWorkspaceTabType(value: string): value is WorkspaceTabType {
  * clicked from a GitHub README cover page land directly in the requested surface.
  */
 export function resolveInitialLaunchTarget(
-  search: string = typeof window !== 'undefined' ? window.location.search : '',
-  hash: string = typeof window !== 'undefined' ? window.location.hash : ''
+  search: string = (typeof window !== 'undefined' ? window.location?.search : '') ?? '',
+  hash: string = (typeof window !== 'undefined' ? window.location?.hash : '') ?? ''
 ): InitialLaunchState {
   const params = new URLSearchParams(search.startsWith('?') ? search : `?${search}`);
   const rawLaunch = params.get('launch')?.trim().toLowerCase() || '';

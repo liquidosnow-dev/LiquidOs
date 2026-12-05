@@ -2,9 +2,14 @@ import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
   User,
+  createUserWithEmailAndPassword,
   getAuth,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
 } from 'firebase/auth';
 import {
   FieldValue,
@@ -18,12 +23,26 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import type { Project, ProjectFile } from './types';
+import type { AppearancePreferences } from './utils/appearanceEngine';
 import type {
   BuildVerificationTracker,
   ScenarioRunResult,
   TrainingPersistenceBundle,
   TrainingPipelineBlueprint,
 } from './utils/trainingSuite';
+
+export function isConfigPlaceholder(): boolean {
+  const apiKey = String(firebaseConfig?.apiKey || '');
+  const projectId = String(firebaseConfig?.projectId || '');
+  const appId = String(firebaseConfig?.appId || '');
+  return (
+    !apiKey ||
+    apiKey.includes('DummyKey') ||
+    apiKey.includes('PLACEHOLDER') ||
+    !projectId ||
+    !appId
+  );
+}
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -84,7 +103,7 @@ export function handleFirestoreError(
 }
 
 export async function testConnection(): Promise<void> {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || isConfigPlaceholder()) return;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
@@ -98,7 +117,8 @@ void testConnection();
 
 export function hasValidFirebaseConfig(): boolean {
   return Boolean(
-    firebaseConfig?.projectId &&
+    !isConfigPlaceholder() &&
+      firebaseConfig?.projectId &&
       firebaseConfig?.apiKey &&
       firebaseConfig?.appId &&
       firebaseConfig?.firestoreDatabaseId
@@ -106,8 +126,66 @@ export function hasValidFirebaseConfig(): boolean {
 }
 
 export async function signInWithGoogle(): Promise<User> {
+  if (isConfigPlaceholder()) {
+    throw new Error('Firebase project credentials are not provisioned yet (placeholder API key).');
+  }
   const result = await signInWithPopup(auth, googleProvider);
   return result.user;
+}
+
+export async function signInWithEmail(email: string, password: string): Promise<User> {
+  if (isConfigPlaceholder()) {
+    throw new Error('Firebase project credentials are not provisioned yet (placeholder API key).');
+  }
+  const cleanEmail = email.trim();
+  if (!cleanEmail || !password) {
+    throw new Error('Email and password are required.');
+  }
+  const result = await signInWithEmailAndPassword(auth, cleanEmail, password);
+  return result.user;
+}
+
+export async function signUpWithEmail(
+  email: string,
+  password: string,
+  displayName?: string
+): Promise<{ user: User; verificationSent: boolean }> {
+  if (isConfigPlaceholder()) {
+    throw new Error('Firebase project credentials are not provisioned yet (placeholder API key).');
+  }
+  const cleanEmail = email.trim();
+  if (!cleanEmail || password.length < 8) {
+    throw new Error('Valid email and password (at least 8 characters) are required.');
+  }
+  const result = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+  if (displayName && displayName.trim()) {
+    await updateProfile(result.user, { displayName: displayName.trim().slice(0, 120) });
+  }
+  let verificationSent = false;
+  try {
+    await sendEmailVerification(result.user);
+    verificationSent = true;
+  } catch {
+    verificationSent = false;
+  }
+  return { user: result.user, verificationSent };
+}
+
+export async function resetPassword(email: string): Promise<void> {
+  if (isConfigPlaceholder()) {
+    throw new Error('Firebase project credentials are not provisioned yet (placeholder API key).');
+  }
+  const cleanEmail = email.trim();
+  if (!cleanEmail) {
+    throw new Error('Enter your account email address first.');
+  }
+  await sendPasswordResetEmail(auth, cleanEmail);
+}
+
+export async function resendVerificationEmail(): Promise<boolean> {
+  if (isConfigPlaceholder() || !auth.currentUser) return false;
+  await sendEmailVerification(auth.currentUser);
+  return true;
 }
 
 export async function signOutFirebase(): Promise<void> {
@@ -424,3 +502,153 @@ export async function syncWorkspaceProjectToFirestore(
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
+
+export async function syncAppearancePrefsToFirestore(
+  user: User,
+  prefs: AppearancePreferences
+): Promise<void> {
+  if (isConfigPlaceholder()) return;
+  const uid = sanitizeDocumentId(user.uid, 128, 'unknown');
+  const path = `users/${uid}/preferences/appearance`;
+  const ref = doc(db, 'users', uid, 'preferences', 'appearance');
+
+  await ensureUserAccountInitialized(user);
+
+  const payload = {
+    prefId: 'appearance',
+    ownerId: uid,
+    accentTheme: prefs.accentTheme,
+    surfaceContrast: prefs.surfaceContrast,
+    density: prefs.density,
+    motionMode: prefs.motionMode,
+    shimmerEnabled: Boolean(prefs.shimmerEnabled),
+    clientUpdatedAt: typeof prefs.updatedAt === 'number' && prefs.updatedAt >= 0 ? prefs.updatedAt : Date.now(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) {
+      await setDoc(ref, {
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function syncConnectorMetadataToFirestore(
+  user: User,
+  meta: {
+    connectorId: 'google_drive' | 'search_console' | 'perplexity';
+    status: 'connected' | 'disconnected' | 'error';
+    label: string;
+    keyLast4?: string | null;
+    itemCount?: number;
+    lastCheckedAt: number;
+  }
+): Promise<void> {
+  if (isConfigPlaceholder()) return;
+  const uid = sanitizeDocumentId(user.uid, 128, 'unknown');
+  const connectorId = sanitizeDocumentId(meta.connectorId, 64, 'google_drive');
+  const path = `users/${uid}/connectors/${connectorId}`;
+  const ref = doc(db, 'users', uid, 'connectors', connectorId);
+
+  await ensureUserAccountInitialized(user);
+
+  const payload = {
+    connectorId,
+    ownerId: uid,
+    status: meta.status,
+    label: String(meta.label || connectorId).slice(0, 120),
+    keyLast4: meta.keyLast4 ? String(meta.keyLast4).slice(-4) : '',
+    itemCount: typeof meta.itemCount === 'number' ? Math.max(0, Math.round(meta.itemCount)) : 0,
+    lastCheckedAt:
+      typeof meta.lastCheckedAt === 'number' && meta.lastCheckedAt >= 0
+        ? meta.lastCheckedAt
+        : Date.now(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) {
+      await setDoc(ref, {
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function syncOperatorMessageToFirestore(
+  user: User,
+  threadIdRaw: string,
+  threadTitle: string,
+  message: {
+    id: string;
+    sender: 'user' | 'assistant' | 'system';
+    content: string;
+    model?: string;
+    timestamp: number;
+  }
+): Promise<void> {
+  if (isConfigPlaceholder()) return;
+  const uid = sanitizeDocumentId(user.uid, 128, 'unknown');
+  const threadId = sanitizeDocumentId(threadIdRaw, 64, 'operator_primary');
+  const messageId = sanitizeDocumentId(message.id, 64, `msg_${Date.now()}`);
+  const threadPath = `users/${uid}/chat_threads/${threadId}`;
+  const msgPath = `users/${uid}/chat_threads/${threadId}/messages/${messageId}`;
+  const threadRef = doc(db, 'users', uid, 'chat_threads', threadId);
+  const msgRef = doc(db, 'users', uid, 'chat_threads', threadId, 'messages', messageId);
+
+  await ensureUserAccountInitialized(user);
+
+  try {
+    const threadSnap = await getDoc(threadRef);
+    if (!threadSnap.exists()) {
+      await setDoc(threadRef, {
+        threadId,
+        ownerId: uid,
+        title: String(threadTitle || 'Operator Chat Thread').slice(0, 140),
+        modelId: String(message.model || 'gemini-3.8-flash').slice(0, 100),
+        clientUpdatedAt: message.timestamp || Date.now(),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(threadRef, {
+        title: String(threadTitle || 'Operator Chat Thread').slice(0, 140),
+        modelId: String(message.model || 'gemini-3.8-flash').slice(0, 100),
+        clientUpdatedAt: message.timestamp || Date.now(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, threadPath);
+  }
+
+  try {
+    await setDoc(msgRef, {
+      messageId,
+      threadId,
+      ownerId: uid,
+      sender: message.sender,
+      content: String(message.content || '').slice(0, 32768),
+      model: String(message.model || '').slice(0, 100),
+      clientTimestamp: message.timestamp || Date.now(),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, msgPath);
+  }
+}
+
