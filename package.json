@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:predelivery": "tsx scripts/verify-predelivery.ts",
     "chaos": "tsx scripts/chaos-benchmark.ts --seed 1337 --iterations 1",
     "lint": "tsc --noEmit"
   },

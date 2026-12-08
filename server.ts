@@ -1902,6 +1902,19 @@ function readPngDimensions(relPath: string): { width: number; height: number } |
   }
 }
 
+function hasBinaryOnPath(binaryName: string): boolean {
+  const pathEnv = process.env.PATH || '';
+  for (const dir of pathEnv.split(path.delimiter)) {
+    if (!dir) continue;
+    try {
+      if (fs.existsSync(path.join(dir, binaryName))) return true;
+    } catch {
+      // ignore invalid PATH segments
+    }
+  }
+  return false;
+}
+
 function collectPlayStoreRuntimeEvidence(config: PlayStoreReleaseConfig): PlayStoreRuntimeEvidence {
   const viteConfigPath = path.resolve(process.cwd(), 'vite.config.ts');
   const viteConfigText = fs.existsSync(viteConfigPath) ? fs.readFileSync(viteConfigPath, 'utf8') : '';
@@ -1939,6 +1952,56 @@ function collectPlayStoreRuntimeEvidence(config: PlayStoreReleaseConfig): PlaySt
     }
   }
 
+  // Real Android Gradle / TWA / AAR inspection on disk
+  const twaManifestPath = path.resolve(process.cwd(), 'twa-manifest.json');
+  let twaManifestExists = false;
+  let twaManifestPackageMatch = false;
+  let twaManifestTargetSdkMatch = false;
+  if (fs.existsSync(twaManifestPath)) {
+    try {
+      const twaParsed = JSON.parse(fs.readFileSync(twaManifestPath, 'utf8'));
+      twaManifestExists = true;
+      twaManifestPackageMatch = twaParsed?.packageId === config.packageId;
+      twaManifestTargetSdkMatch = Number(twaParsed?.targetSdkVersion ?? 0) >= config.targetSdk;
+    } catch {
+      twaManifestExists = false;
+    }
+  }
+
+  const libsVersionsPath = path.resolve(process.cwd(), 'android/gradle/libs.versions.toml');
+  const appGradlePath = path.resolve(process.cwd(), 'android/app/build.gradle.kts');
+  const substrateGradlePath = path.resolve(process.cwd(), 'android/liquidos-substrate/build.gradle.kts');
+  const substrateConsumerProguardPath = path.resolve(process.cwd(), 'android/liquidos-substrate/consumer-rules.pro');
+  const androidManifestPath = path.resolve(process.cwd(), 'android/app/src/main/AndroidManifest.xml');
+  const networkSecurityPath = path.resolve(process.cwd(), 'android/app/src/main/res/xml/network_security_config.xml');
+  const uploadKeystorePath = path.resolve(process.cwd(), 'android/upload-keystore.jks');
+
+  const libsText = fs.existsSync(libsVersionsPath) ? fs.readFileSync(libsVersionsPath, 'utf8') : '';
+  const appGradleText = fs.existsSync(appGradlePath) ? fs.readFileSync(appGradlePath, 'utf8') : '';
+  const substrateGradleText = fs.existsSync(substrateGradlePath)
+    ? fs.readFileSync(substrateGradlePath, 'utf8')
+    : '';
+  const androidManifestText = fs.existsSync(androidManifestPath)
+    ? fs.readFileSync(androidManifestPath, 'utf8')
+    : '';
+  const networkSecurityText = fs.existsSync(networkSecurityPath)
+    ? fs.readFileSync(networkSecurityPath, 'utf8')
+    : '';
+
+  const agpMatch = libsText.match(/agp\s*=\s*"([^"]+)"/);
+  const agpVersion = agpMatch ? agpMatch[1] : null;
+  const targetSdkMatch = appGradleText.match(/targetSdk\s*=\s*(\d+)/);
+  const minSdkMatch = appGradleText.match(/minSdk\s*=\s*(\d+)/);
+  const appIdMatch = appGradleText.match(/applicationId\s*=\s*"([^"]+)"/);
+
+  const substrateLibraryExists = fs.existsSync(substrateGradlePath);
+  const substrateLibraryPlugin = substrateGradleText.includes('android.kmp.library') ||
+    substrateGradleText.includes('com.android.kotlin.multiplatform.library')
+    ? 'com.android.kotlin.multiplatform.library'
+    : substrateGradleText.includes('android.library') || substrateGradleText.includes('com.android.library')
+    ? 'com.android.library'
+    : null;
+
   let testFilesCount = 0;
   let estimatedUnitTestsCount = 0;
   try {
@@ -1958,6 +2021,13 @@ function collectPlayStoreRuntimeEvidence(config: PlayStoreReleaseConfig): PlaySt
     validateSqlRuleS4('SELECT 1; DROP TABLE pages;').allowed === false;
   const ledgerOk = verifySubstrateLedger(substrateLedger).valid;
 
+  const substrateGradleCode = substrateGradleText
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+  const appGradleCode = appGradleText
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+
   return {
     vitePwaConfigured: viteConfigText.includes('VitePWA'),
     manifestHasId: /id:\s*['"]\/['"]/.test(viteConfigText),
@@ -1972,12 +2042,39 @@ function collectPlayStoreRuntimeEvidence(config: PlayStoreReleaseConfig): PlaySt
     assetLinksFingerprintMatch,
     indexHtmlHasThemeColor: indexText.includes('name="theme-color"'),
     indexHtmlHasAppleTouchIcon: indexText.includes('rel="apple-touch-icon"'),
+    appleTouchHrefPng: /rel="apple-touch-icon"[^>]*href="[^"]*\.png"/.test(indexText),
     indexHtmlHasViewport: indexText.includes('name="viewport"'),
     ruleS4GuardVerified: ruleS4Ok,
     ledgerIntegrityValid: ledgerOk,
     testFilesCount,
     estimatedUnitTestsCount,
     typeCheckConfigured: pkgText.includes('tsc --noEmit'),
+    twaManifestExists,
+    twaManifestPackageMatch,
+    twaManifestTargetSdkMatch,
+    gradleProjectExists: fs.existsSync(libsVersionsPath) && fs.existsSync(appGradlePath),
+    agpVersion,
+    appGradleTargetSdk: targetSdkMatch ? Number(targetSdkMatch[1]) : null,
+    appGradleMinSdk: minSdkMatch ? Number(minSdkMatch[1]) : null,
+    appGradlePackageMatch: Boolean(appIdMatch && appIdMatch[1] === config.packageId),
+    appGradleMinifyEnabled: /isMinifyEnabled\s*=\s*true/.test(appGradleCode),
+    appGradleHasArm64Abi: appGradleCode.includes('"arm64-v8a"'),
+    appGradleUncompressedJniLibs: /useLegacyPackaging\s*=\s*false/.test(appGradleCode),
+    appGradleBundleEnabled: /bundle\s*\{/.test(appGradleCode),
+    substrateLibraryExists,
+    substrateLibraryPlugin,
+    substrateHasApplicationId: /\bapplicationId\s*=/.test(substrateGradleCode),
+    substrateHasLegacyKotlinPlugin: substrateGradleCode.includes('org.jetbrains.kotlin.android'),
+    substrateConsumerProguardExists: fs.existsSync(substrateConsumerProguardPath),
+    substrate16KbFlagsConfigured:
+      substrateGradleCode.includes('max-page-size=16384') &&
+      /useLegacyPackaging\s*=\s*false/.test(substrateGradleCode),
+    androidManifestCleartextDisabled: androidManifestText.includes('android:usesCleartextTraffic="false"'),
+    networkSecurityConfigExists:
+      fs.existsSync(networkSecurityPath) &&
+      networkSecurityText.includes('cleartextTrafficPermitted="false"'),
+    keystorePresentOnDisk: fs.existsSync(uploadKeystorePath),
+    gradleToolchainAvailable: hasBinaryOnPath('gradle'),
   };
 }
 

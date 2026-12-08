@@ -1,0 +1,32 @@
+{
+  "packageId": "com.liquidos.one",
+  "host": "liquidos.one",
+  "name": "LiquidOS ONE",
+  "launcherName": "LiquidOS ONE",
+  "display": "standalone",
+  "themeColor": "#090A0F",
+  "navigationColor": "#090A0F",
+  "backgroundColor": "#090A0F",
+  "enableNotifications": true,
+  "startUrl": "/",
+  "iconUrl": "https://liquidos.one/pwa-512x512.png",
+  "maskableIconUrl": "https://liquidos.one/pwa-maskable-512x512.png",
+  "appVersionCode": 14,
+  "appVersionName": "1.4.0",
+  "minSdkVersion": 26,
+  "targetSdkVersion": 35,
+  "signingKey": {
+    "path": "./android/upload-keystore.jks",
+    "alias": "liquidos-release"
+  },
+  "features": {
+    "locationDelegation": {
+      "enabled": false
+    },
+    "playBilling": {
+      "enabled": false
+    }
+  },
+  "fallbackType": "customtabs",
+  "enableSiteSettingsShortcut": true
+}

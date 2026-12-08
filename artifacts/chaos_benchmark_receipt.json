@@ -3,8 +3,8 @@
   "seed": 1337,
   "iterations": 1,
   "timeoutMs": 25000,
-  "startedAtIso": "2026-12-08T01:31:08.345Z",
-  "durationMs": 2291,
+  "startedAtIso": "2026-12-08T03:44:21.892Z",
+  "durationMs": 2288,
   "verdict": "PASS",
   "totalScenarios": 15,
   "passedScenarios": 15,
@@ -16,25 +16,25 @@
       "total": 4,
       "passed": 4,
       "failed": 0,
-      "avgMs": 21.75
+      "avgMs": 23.75
     },
     "sandbox-byok": {
       "total": 3,
       "passed": 3,
       "failed": 0,
-      "avgMs": 690
+      "avgMs": 691.67
     },
     "abuse-ssrf": {
       "total": 3,
       "passed": 3,
       "failed": 0,
-      "avgMs": 5.33
+      "avgMs": 5.67
     },
     "storage-sql": {
       "total": 3,
       "passed": 3,
       "failed": 0,
-      "avgMs": 34
+      "avgMs": 28
     },
     "genui-uri": {
       "total": 1,
@@ -59,7 +59,7 @@
       "observedResult": "idempotent=true, dropBlocked=true, insertBlocked=true, ftsSafe=true, hits=1",
       "failClosed": true,
       "passed": true,
-      "durationMs": 96
+      "durationMs": 81
     },
     {
       "id": "storage-sql-rule-s4",
@@ -103,7 +103,7 @@
       "observedResult": "3/3 RFC 8785 edge vectors bit-identical across TS & Python (sha=eb725c46265a)",
       "failClosed": false,
       "passed": true,
-      "durationMs": 43
+      "durationMs": 46
     },
     {
       "id": "abuse-replay-origin-auth",
@@ -114,7 +114,7 @@
       "observedResult": "first=200, replay=409, csrf=403, rbac=403, timingSafeEq=true",
       "failClosed": true,
       "passed": true,
-      "durationMs": 6
+      "durationMs": 7
     },
     {
       "id": "sandbox-isolation-timeout",
@@ -125,7 +125,7 @@
       "observedResult": "globals=undefined:undefined, loopTimedOut=true, oversizeBlocked=true",
       "failClosed": true,
       "passed": true,
-      "durationMs": 2005
+      "durationMs": 2007
     },
     {
       "id": "byok-circuit-breaker-abort",
@@ -136,7 +136,7 @@
       "observedResult": "tripped=true, fastFailed=true, recovered=true, abortCancelled=true",
       "failClosed": true,
       "passed": true,
-      "durationMs": 58
+      "durationMs": 60
     },
     {
       "id": "industry-deploy-jsonc-hono-cf",
@@ -169,7 +169,7 @@
       "observedResult": "All 4 canary tokens scrubbed from logs/errors",
       "failClosed": true,
       "passed": true,
-      "durationMs": 7
+      "durationMs": 8
     },
     {
       "id": "abuse-ssrf-redirect-blocking",
@@ -191,7 +191,7 @@
       "observedResult": "clean=true, tamperDetected=true, failedAt=1",
       "failClosed": true,
       "passed": true,
-      "durationMs": 5
+      "durationMs": 2
     },
     {
       "id": "crypto-unicode-normalization-parity",
@@ -202,7 +202,7 @@
       "observedResult": "nfcNfdSeparation=true, pyParity=true",
       "failClosed": false,
       "passed": true,
-      "durationMs": 40
+      "durationMs": 44
     },
     {
       "id": "crypto-ed25519-rotation-tamper",
@@ -213,7 +213,7 @@
       "observedResult": "preValid=true, oldKeyVerifiedPostRotation=true, rotDualValid=true, tamperedRejected=true",
       "failClosed": true,
       "passed": true,
-      "durationMs": 3
+      "durationMs": 4
     }
   ],
   "crossRuntimeExtras": {

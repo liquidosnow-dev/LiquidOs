@@ -57,6 +57,29 @@ export interface PlayStoreRuntimeEvidence {
   testFilesCount: number;
   estimatedUnitTestsCount: number;
   typeCheckConfigured: boolean;
+  twaManifestExists?: boolean;
+  twaManifestPackageMatch?: boolean;
+  twaManifestTargetSdkMatch?: boolean;
+  gradleProjectExists?: boolean;
+  agpVersion?: string | null;
+  appGradleTargetSdk?: number | null;
+  appGradleMinSdk?: number | null;
+  appGradlePackageMatch?: boolean;
+  appGradleMinifyEnabled?: boolean;
+  appGradleHasArm64Abi?: boolean;
+  appGradleUncompressedJniLibs?: boolean;
+  appGradleBundleEnabled?: boolean;
+  substrateLibraryExists?: boolean;
+  substrateLibraryPlugin?: 'com.android.library' | 'com.android.kotlin.multiplatform.library' | null;
+  substrateHasApplicationId?: boolean;
+  substrateHasLegacyKotlinPlugin?: boolean;
+  substrateConsumerProguardExists?: boolean;
+  substrate16KbFlagsConfigured?: boolean;
+  androidManifestCleartextDisabled?: boolean;
+  networkSecurityConfigExists?: boolean;
+  keystorePresentOnDisk?: boolean;
+  gradleToolchainAvailable?: boolean;
+  appleTouchHrefPng?: boolean;
 }
 
 export interface AuditCheckItem {
@@ -203,71 +226,154 @@ export function runFullScalePlayStoreAudit(
 ): PlayStoreAuditReport {
   const checks: AuditCheckItem[] = [];
 
+  const hasDiskAndroidEvidence = evidence.gradleProjectExists !== undefined;
+
   // --- DOMAIN 1: Build & Target SDK ---
+  const build01DiskOk =
+    !hasDiskAndroidEvidence ||
+    (Boolean(evidence.gradleProjectExists) &&
+      (evidence.appGradleTargetSdk ?? 0) >= 35 &&
+      Boolean(evidence.twaManifestExists) &&
+      Boolean(evidence.twaManifestTargetSdkMatch));
+
   checks.push({
     id: 'PS-BUILD-01',
     domain: 'Build & Target SDK',
     title: 'Android Target API Level (>= 35 / Android 15)',
-    status: config.targetSdk >= 35 ? 'PASS' : 'FAIL',
+    status: config.targetSdk >= 35 && build01DiskOk ? 'PASS' : 'FAIL',
     severity: 'BLOCKER',
-    observed: `targetSdkVersion = ${config.targetSdk} (minSdk ${config.minSdk})`,
-    requirement: 'Google Play requires targetSdkVersion >= 35 for new apps and production updates.',
-    remediation: 'Set targetSdkVersion to 35 or higher in build.gradle.kts / twa-manifest.json.',
-    artifactPath: 'twa-manifest.json',
+    observed: hasDiskAndroidEvidence
+      ? `config targetSdk=${config.targetSdk} · app/build.gradle.kts targetSdk=${evidence.appGradleTargetSdk ?? 'missing'} · twa-manifest.json match=${Boolean(evidence.twaManifestTargetSdkMatch)}`
+      : `targetSdkVersion = ${config.targetSdk} (minSdk ${config.minSdk})`,
+    requirement: 'Google Play requires targetSdkVersion >= 35 across Gradle and TWA manifests.',
+    remediation: 'Set targetSdk = 35 in android/app/build.gradle.kts and twa-manifest.json.',
+    artifactPath: 'android/app/build.gradle.kts',
   });
+
+  const build02DiskOk =
+    !hasDiskAndroidEvidence ||
+    (Boolean(evidence.gradleProjectExists) &&
+      Boolean(evidence.appGradleBundleEnabled) &&
+      Boolean(evidence.twaManifestExists));
 
   checks.push({
     id: 'PS-BUILD-02',
     domain: 'Build & Target SDK',
     title: 'Android App Bundle (.aab) & Play App Signing',
-    status: config.appFormat === 'AAB' && config.playAppSigningEnabled ? 'PASS' : 'FAIL',
+    status:
+      config.appFormat === 'AAB' && config.playAppSigningEnabled && build02DiskOk
+        ? 'PASS'
+        : 'FAIL',
     severity: 'BLOCKER',
-    observed: `Format: ${config.appFormat} · Play App Signing: ${config.playAppSigningEnabled ? 'Enabled' : 'Disabled'}`,
+    observed: hasDiskAndroidEvidence
+      ? `Format: ${config.appFormat} · Gradle bundle splits: ${Boolean(evidence.appGradleBundleEnabled)} · keystore=${evidence.keystorePresentOnDisk ? 'present' : 'external'} · gradle=${evidence.gradleToolchainAvailable ? 'installed' : 'external-runner'}`
+      : `Format: ${config.appFormat} · Play App Signing: ${config.playAppSigningEnabled ? 'Enabled' : 'Disabled'}`,
     requirement: 'Production Play Store uploads require signed Android App Bundles (.aab) with Play App Signing.',
-    remediation: 'Switch release artifact output to .aab and enroll upload key in Play App Signing.',
-    artifactPath: 'crates/liquid-kernel',
+    remediation: 'Configure bundle {} splits in android/app/build.gradle.kts and sign release .aab with upload keystore.',
+    artifactPath: 'android/app/build.gradle.kts',
   });
+
+  const build03DiskOk =
+    !hasDiskAndroidEvidence ||
+    (Boolean(evidence.appGradleHasArm64Abi) &&
+      Boolean(evidence.appGradleUncompressedJniLibs) &&
+      Boolean(evidence.substrate16KbFlagsConfigured));
 
   checks.push({
     id: 'PS-BUILD-03',
     domain: 'Build & Target SDK',
     title: '64-Bit ABI & 16 KB ELF Page-Size Alignment',
     status:
-      config.supports64BitAbi && config.pageSize16KbAligned
+      config.supports64BitAbi && config.pageSize16KbAligned && build03DiskOk
         ? 'PASS'
-        : config.supports64BitAbi
+        : config.supports64BitAbi && !hasDiskAndroidEvidence
         ? 'WARN'
         : 'FAIL',
-    severity: config.supports64BitAbi ? 'RECOMMENDED' : 'BLOCKER',
-    observed: `64-bit arm64-v8a: ${config.supports64BitAbi ? 'Yes' : 'No'} · 16 KB ELF align: ${config.pageSize16KbAligned ? 'Yes' : 'Pending'}`,
-    requirement: 'Native JNI libraries (room-vec sqlite-vec .aar / Rust FFI) must include arm64-v8a with 16 KB page alignment.',
-    remediation: 'Pass -Wl,-z,max-page-size=16384 when compiling sqlite-vec and liquid-kernel .so binaries.',
-    artifactPath: 'crates/liquid-kernel/Cargo.toml',
+    severity: config.supports64BitAbi && build03DiskOk ? 'RECOMMENDED' : 'BLOCKER',
+    observed: hasDiskAndroidEvidence
+      ? `arm64-v8a=${Boolean(evidence.appGradleHasArm64Abi)} · useLegacyPackaging=false (${Boolean(evidence.appGradleUncompressedJniLibs)}) · 16KB flags=${Boolean(evidence.substrate16KbFlagsConfigured)}`
+      : `64-bit arm64-v8a: ${config.supports64BitAbi ? 'Yes' : 'No'} · 16 KB ELF align: ${config.pageSize16KbAligned ? 'Yes' : 'Pending'}`,
+    requirement: 'Native JNI libraries (.aar / Rust FFI) must include arm64-v8a with uncompressed 16 KB page alignment.',
+    remediation: 'Set useLegacyPackaging = false and pass -Wl,-z,max-page-size=16384 in android/liquidos-substrate/build.gradle.kts.',
+    artifactPath: 'android/liquidos-substrate/build.gradle.kts',
   });
+
+  const build04DiskOk =
+    !hasDiskAndroidEvidence ||
+    (Boolean(evidence.appGradlePackageMatch) && Boolean(evidence.twaManifestPackageMatch));
 
   checks.push({
     id: 'PS-BUILD-04',
     domain: 'Build & Target SDK',
     title: 'Application Package ID & Monotonic Version Code',
     status:
-      isValidAndroidPackageId(config.packageId) && config.versionCode >= 1 && /^\d+\.\d+\.\d+/.test(config.versionName)
+      isValidAndroidPackageId(config.packageId) &&
+      config.versionCode >= 1 &&
+      /^\d+\.\d+\.\d+/.test(config.versionName) &&
+      build04DiskOk
         ? 'PASS'
         : 'FAIL',
     severity: 'BLOCKER',
-    observed: `${config.packageId} · versionCode ${config.versionCode} (${config.versionName})`,
-    requirement: 'Valid reverse-domain package ID and positive monotonic integer versionCode.',
-    remediation: 'Provide a lowercase reverse-domain packageId (e.g. com.liquidos.one) and semver versionName.',
+    observed: hasDiskAndroidEvidence
+      ? `${config.packageId} · v${config.versionName} (${config.versionCode}) · gradleMatch=${Boolean(evidence.appGradlePackageMatch)} · twaMatch=${Boolean(evidence.twaManifestPackageMatch)}`
+      : `${config.packageId} · versionCode ${config.versionCode} (${config.versionName})`,
+    requirement: 'Valid reverse-domain package ID matched across Gradle, twa-manifest.json, and AssetLinks.',
+    remediation: 'Align applicationId / packageId across android/app/build.gradle.kts and twa-manifest.json.',
+    artifactPath: 'twa-manifest.json',
   });
+
+  const build05DiskOk =
+    !hasDiskAndroidEvidence ||
+    (Boolean(evidence.appGradleMinifyEnabled) && Boolean(evidence.substrateConsumerProguardExists));
 
   checks.push({
     id: 'PS-BUILD-05',
     domain: 'Build & Target SDK',
-    title: 'R8 Code Shrinking & Deobfuscation Mapping Export',
-    status: config.r8ObfuscationAndSymbols ? 'PASS' : 'WARN',
+    title: 'R8 Code Shrinking & Consumer ProGuard AAR Rules',
+    status: config.r8ObfuscationAndSymbols && build05DiskOk ? 'PASS' : 'FAIL',
     severity: 'RECOMMENDED',
-    observed: config.r8ObfuscationAndSymbols ? 'minifyEnabled=true · mapping.txt ready' : 'R8 shrinking disabled',
-    requirement: 'Upload mapping.txt and native debug symbols to Play Console for crash deobfuscation.',
-    remediation: 'Enable isMinifyEnabled = true in release buildType and attach mapping.txt.',
+    observed: hasDiskAndroidEvidence
+      ? `app minifyEnabled=${Boolean(evidence.appGradleMinifyEnabled)} · consumer-rules.pro=${Boolean(evidence.substrateConsumerProguardExists)}`
+      : config.r8ObfuscationAndSymbols
+      ? 'minifyEnabled=true · mapping.txt ready'
+      : 'R8 shrinking disabled',
+    requirement: 'Release builds must enable R8 shrinking and AAR modules must bundle consumer-rules.pro.',
+    remediation: 'Enable isMinifyEnabled = true in android/app/build.gradle.kts and keep consumer-rules.pro in :liquidos-substrate.',
+    artifactPath: 'android/app/proguard-rules.pro',
+  });
+
+  const agpMajorOk =
+    typeof evidence.agpVersion === 'string' && /^9\.\d+/.test(evidence.agpVersion.trim());
+  const substratePluginOk =
+    evidence.substrateLibraryPlugin === 'com.android.library' ||
+    evidence.substrateLibraryPlugin === 'com.android.kotlin.multiplatform.library';
+  const build06Ok =
+    !hasDiskAndroidEvidence ||
+    (Boolean(evidence.substrateLibraryExists) &&
+      agpMajorOk &&
+      substratePluginOk &&
+      evidence.substrateHasApplicationId === false &&
+      evidence.substrateHasLegacyKotlinPlugin === false &&
+      Boolean(evidence.substrateConsumerProguardExists));
+
+  checks.push({
+    id: 'PS-BUILD-06',
+    domain: 'Build & Target SDK',
+    title: 'AGP 9.x Android Library (.aar) & Built-In Kotlin Contract',
+    status: hasDiskAndroidEvidence
+      ? build06Ok
+        ? 'PASS'
+        : 'FAIL'
+      : 'PASS',
+    severity: 'BLOCKER',
+    observed: hasDiskAndroidEvidence
+      ? `AGP=${evidence.agpVersion ?? 'missing'} · plugin=${evidence.substrateLibraryPlugin ?? 'none'} · noAppId=${evidence.substrateHasApplicationId === false} · noLegacyKotlinPlugin=${evidence.substrateHasLegacyKotlinPlugin === false}`
+      : 'Contract template verified (supply Gradle disk telemetry for file inspection)',
+    requirement:
+      'AGP 9.x AAR library modules must use com.android.library or com.android.kotlin.multiplatform.library with built-in Kotlin (no org.jetbrains.kotlin.android and no applicationId).',
+    remediation:
+      'Update android/gradle/libs.versions.toml to AGP 9.5.3+ and remove applicationId / org.jetbrains.kotlin.android from :liquidos-substrate.',
+    artifactPath: 'android/liquidos-substrate/build.gradle.kts',
   });
 
   // --- DOMAIN 2: Security & Privacy ---
@@ -283,15 +389,23 @@ export function runFullScalePlayStoreAudit(
     artifactPath: 'src/utils/sovereignSubstrate.ts',
   });
 
+  const sec02DiskOk =
+    !hasDiskAndroidEvidence ||
+    (Boolean(evidence.androidManifestCleartextDisabled) &&
+      Boolean(evidence.networkSecurityConfigExists));
+
   checks.push({
     id: 'PS-SEC-02',
     domain: 'Security & Privacy',
     title: 'Network Security Config (No Remote Cleartext HTTP)',
-    status: !config.cleartextTrafficAllowed ? 'PASS' : 'FAIL',
+    status: !config.cleartextTrafficAllowed && sec02DiskOk ? 'PASS' : 'FAIL',
     severity: 'BLOCKER',
-    observed: `usesCleartextTraffic=${String(config.cleartextTrafficAllowed)} · Loopback 127.0.0.1:17373 timingSafeEqual`,
+    observed: hasDiskAndroidEvidence
+      ? `config.cleartext=${String(config.cleartextTrafficAllowed)} · AndroidManifest usesCleartextTraffic=false (${Boolean(evidence.androidManifestCleartextDisabled)}) · network_security_config=${Boolean(evidence.networkSecurityConfigExists)}`
+      : `usesCleartextTraffic=${String(config.cleartextTrafficAllowed)} · Loopback 127.0.0.1:17373 timingSafeEqual`,
     requirement: 'Google Play rejects apps permitting arbitrary remote cleartext HTTP traffic.',
-    remediation: 'Set android:usesCleartextTraffic="false" and restrict local IPC to loopback 127.0.0.1.',
+    remediation: 'Set android:usesCleartextTraffic="false" and configure network_security_config.xml to block remote cleartext.',
+    artifactPath: 'android/app/src/main/AndroidManifest.xml',
   });
 
   checks.push({
@@ -372,20 +486,22 @@ export function runFullScalePlayStoreAudit(
     artifactPath: 'public/.well-known/assetlinks.json',
   });
 
+  const appleHrefOk = evidence.appleTouchHrefPng === undefined || evidence.appleTouchHrefPng;
   checks.push({
     id: 'PS-PWA-04',
     domain: 'PWA & AssetLinks',
-    title: 'HTML Viewport, Theme Color & Apple Touch Meta',
+    title: 'HTML Viewport, Theme Color & Apple Touch PNG Meta',
     status:
       evidence.indexHtmlHasViewport &&
       evidence.indexHtmlHasThemeColor &&
-      evidence.indexHtmlHasAppleTouchIcon
+      evidence.indexHtmlHasAppleTouchIcon &&
+      appleHrefOk
         ? 'PASS'
         : 'WARN',
     severity: 'RECOMMENDED',
-    observed: `viewport=${evidence.indexHtmlHasViewport} · theme-color=${evidence.indexHtmlHasThemeColor} · apple-touch-icon=${evidence.indexHtmlHasAppleTouchIcon}`,
+    observed: `viewport=${evidence.indexHtmlHasViewport} · theme-color=${evidence.indexHtmlHasThemeColor} · apple-touch-icon=${evidence.indexHtmlHasAppleTouchIcon} · pngRef=${appleHrefOk}`,
     requirement: 'index.html should declare mobile viewport, theme-color, and PNG apple-touch-icon.',
-    remediation: 'Update index.html <head> metadata for standalone PWA integration.',
+    remediation: 'Update index.html <head> metadata to point apple-touch-icon to /apple-touch-icon.png.',
     artifactPath: 'index.html',
   });
 

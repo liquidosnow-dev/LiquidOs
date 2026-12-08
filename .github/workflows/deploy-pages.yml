@@ -36,6 +36,8 @@ jobs:
         run: npm test
       - name: Seeded cross-runtime chaos & security benchmark gate
         run: npm run chaos
+      - name: Pre-delivery Android AGP 9.x & QA matrix gate
+        run: npm run test:predelivery
       - uses: actions/upload-artifact@v4
         if: always()
         with:
