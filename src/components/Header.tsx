@@ -48,6 +48,7 @@ interface HeaderProps {
   onOpenMetrics?: () => void;
   onOpenTerminal?: () => void;
   onOpenTutorial?: () => void;
+  onOpenNexusOmni?: () => void;
   sandboxPlan?: string;
   onToggleMobileSidebar?: () => void;
 }
@@ -72,6 +73,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenPublish,
   onOpenMetrics,
   onOpenTutorial,
+  onOpenNexusOmni,
   sandboxPlan = 'Pro',
   onToggleMobileSidebar,
 }) => {
@@ -399,6 +401,21 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <BookOpen className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
               <span>Tutorial</span>
+            </button>
+          </MercuryTooltip>
+        )}
+
+        {/* NexusOmni Command (Translucent Layers & Genesis Cluster) */}
+        {onOpenNexusOmni && (
+          <MercuryTooltip content="Open NexusOmni Command with 20 translucent stacked layers and mesh CLI" placement="bottom">
+            <button
+              type="button"
+              onClick={onOpenNexusOmni}
+              className="mercury-press flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-cyan-950/75 border border-cyan-400/40 text-xs text-cyan-200 hover:text-white hover:bg-cyan-900/80 cursor-pointer whitespace-nowrap shadow-[0_0_15px_rgba(0,240,255,0.2)]"
+              aria-label="Open NexusOmni Command"
+            >
+              <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0 animate-pulse" />
+              <span className="font-bold">NexusOmni</span>
             </button>
           </MercuryTooltip>
         )}

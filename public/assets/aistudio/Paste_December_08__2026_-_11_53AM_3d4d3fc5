@@ -1,0 +1,271 @@
+Copy of AI-Driven Adult Animation Production Pipeline
+112,841 tokens
+Model 10:30 AM
+
+Thought
+Unified System Presentation: Master File Tree, Delegation Flowchart & Verifiable Security/Stress-Point Tooltips
+
+This architectural dossier consolidates the entire system—the 10-Block Self-Evolving Swarm, the 1TB Lossless Context Lake, the 50-Pillar Oracle Base Nexus, and the Cross-Platform MCP Interoperability Bus (Microsoft 365 + Chrome/AI Studio + Local ComfyUI)—into one visual presentation map, annotated with 12 Verifiable Engineering Tooltips ([POI-01]–[POI-12]) targeting the exact stress points and security vulnerabilities that break production AI pipelines.
+
+1. End-to-End Delegation & Interoperability Flowchart
+
+Diagram
+Mermaid diagram
+2. Massive Unified File Tree (Annotated with [POI-XX] Security & Stress-Point Pins)
+
+Text
+studio_project/                                  # Root Workspace on 1TB+ Local NVMe
+├── init_studio.sh                               # Deterministic directory & SQLite schema bootstrapper
+├── upgrade_ledger.sql                           # Adds domain_profiles, skill_genes, intuitive_heuristics, experience_bank
+├── seal_and_verify.py                           # [POI-06] Anchors Finance spine + emits cryptographic Memory Stamp
+├── ledger.db                                    # Master operational SQLite DB (phase_runs, shot_ledger, finance_spend_ledger)
+│
+├── 00_control_plane/                            # UNIFIED ORCHESTRATION & INTEROP BUS
+│   ├── unified_engine.py                        # [POI-05] Single runtime merging 10-Block Swarm + BudgetGuard + Lake
+│   ├── recursive_trainer.py                     # [POI-10] Inner tactical retry + Outer reflection + Shadow-Replay Gate
+│   ├── interop_mcp_server.py                    # [POI-01] Stateless FastMCP hub w/ BearerAuthMiddleware & Windows ODR
+│   ├── m365_bridge.py                           # [POI-04] Bidirectional Word (.docx), Excel (.xlsx), Outlook (Graph) pipe
+│   └── configs/
+│       ├── .env.example                         # Key vault template (ANTHROPIC, GEMINI, ELEVENLABS, SYNC, MCP_AUTH_TOKEN)
+│       └── domain_profiles.json                 # Finance, Cinema, SaaS, Game, Robotics rubric registries
+│
+├── phases/                                      # THE 10 DELEGATED ORCHESTRA BLOCKS (On-Demand + Sequential)
+│   ├── __init__.py
+│   ├── phase_01.py                              # [POI-07] Block 01: Intent Decomposer + Mature Censorship Pre-Audit
+│   ├── phase_02.py                              # Block 02: Look-Dev Bible, 4-View Turnarounds & LoRA Manifests
+│   ├── phase_03.py                              # [POI-08] Block 03: Meshy/Rodin .glb + Headless Blender Grey-Clay Blocking
+│   ├── phase_04.py                              # Block 04: ElevenLabs v4 Isolated Speaker Stems + Frame Timestamps
+│   ├── phase_05.py                              # Block 05: Multi-Model Dialect Compiler & Adversarial VLM Critic Gate
+│   ├── phase_06.py                              # [POI-07][POI-05] Block 06: Route A (Gemini) / Route B (Kling) / Route C (ComfyUI /view)
+│   ├── phase_07.py                              # [POI-09] Block 07: OpenCV Multi-Speaker Face BBox Crop + Sync 3 + Feathered Merge
+│   ├── phase_08.py                              # Block 08: ElevenLabs SFX + FFmpeg Concat + -14 LUFS Sidechain Ducking
+│   ├── phase_09.py                              # Block 09: 4K Upscale + 35mm Grain + Remotion Bootstrapping + blackdetect QC
+│   └── phase_10.py                              # Block 10: ProRes 422 HQ, H.265, C2PA Provenance & CPFM Telemetry
+│
+├── bridges/                                     # EXTERNAL PLATFORM & BROWSER TUNNELS
+│   ├── chrome_aistudio_skill/
+│   │   └── SKILL.md                             # Gemini in Chrome 157+ multi-tab Playground <-> Build bridge skill
+│   ├── chrome_devtools_mcp_profile/             # [POI-03] Isolated non-banking Chrome user-data-dir for --autoConnect
+│   └── m365_federated_manifest/
+│       ├── declarative_agent.json               # M365 Copilot Declarative Agent + Federated MCP plugin definition
+│       └── entra_oauth_scopes.json              # Least-privilege Entra ID & Graph Mail/Files scope boundaries
+│
+├── context_lake/                                # [POI-02] 1TB LOSSLESS MEMORY LAKE (Zero Chat Truncation)
+│   ├── causal_graph.db                          # Immutable append-only lineage (ORIGIN_SEED -> MEMORY_STAMP -> HANDOFF)
+│   ├── memory_stamp_v1.json                     # [POI-06] SHA-256 verification manifest of all hardened source files
+│   └── cas_blobs/                               # Content-Addressed Storage (sharded by SHA-256 prefix /ab/abcdef...)
+│       ├── 0a/                                  # Raw lossless JSONs, scripts, .docx/.xlsx snapshots, DOM logs
+│       └── f4/
+│
+├── oracle_nexus/                                # THE 50-PILLAR TRUSTED KNOWLEDGE SPINE
+│   ├── ingest_oracle.py                         # [POI-11] Automated Docling + Tree-sitter + EdgarTools -> LanceDB pipeline
+│   ├── institutes_vault/                        # Pillar I (01-10): NIST CSRC, CMU SEI, SFI, BIS, FEDS, HAL-Inria, NASA, RFC, Galois, NBER
+│   ├── datasets_vault/                          # Pillar II (11-20): OpenAlex, Dolma, FinePDFs, Stack v2, CourtListener, FRED, Objaverse, Overture, SNAP, CommonCrawl
+│   ├── templates_vault/                         # Pillar III (21-30): DSPy, Fabric, Inspect AI, Evals, PydanticAI/Temporal, Sectr, Langfuse, Vstorm, ClickHouse
+│   ├── lakehouse/                               # [POI-12] Pillar IV (31-40): Embedded multimodal stores queried via MCP
+│   │   ├── lancedb/                             # Zero-copy NVMe vector + full-text + image/video BLOB tables
+│   │   ├── qdrant_storage/                      # Rust payload-filtered vector index (mcp-server-qdrant)
+│   │   └── oracle.duckdb                        # In-process OLAP SQL joining Parquet, GeoParquet & Lance tables
+│   └── verification_engines/                    # Pillar V (41-50): Lean 4 / mathlib4, TLA+ / Quint, Z3, QuantLib, NautilusTrader, OpenUSD, Mitsuba3, Taichi, Faust, OIDN
+│
+├── workflows/                                   # LOCAL DETERMINISTIC DIFFUSION GRAPHS
+│   └── minimax_h3_clay2cinema_api.json          # ComfyUI REST/WebSocket graph (Clay MP4 + Look Plate -> MiniMax H3 ref2va)
+│
+├── evals/                                       # ADVERSARIAL BENCHMARKING & REGRESSION HARNESS
+│   ├── inspect_ai_suites/                       # UK AISI Inspect AI sandboxed solver/scorer tasks per block
+│   ├── dspy_optimizers/                         # MIPROv2 & GEPA prompt signature compilers
+│   └── shadow_replay_fixtures/                  # [POI-10] Frozen historical defect cases for SkillGene A/B gating
+│
+└── [EXECUTION ARTIFACT STAGES]                  # Deterministic Cinema & Finance Workspace Outputs
+    ├── 01_bible/                                # manifest.json, look_registry.json, turnarounds/, look_plates/, loras/
+    ├── 02_3d_rig/                               # Auto-rigged .glb meshes, blender_worker.py, .blend stages
+    ├── 03_audio/                                # dialogue/ (isolated per-speaker WAV+align), sfx/, score/, masters/ (-14 LUFS)
+    ├── 04_clay_passes/                          # 24fps grey clay, 16-bit depth, normals, animatic.json (14,400 frames)
+    ├── 05_raw_gen/                              # dispatch_plan.json, proxies/, approved/
+    ├── 06_lipsync/                              # crops/ (isolated speaker boxes), synced/ (feathered 24fps composites)
+    ├── 07_upscale/                              # 4k/ (SeedVR2/Lanczos + 35mm halation & grain)
+    └── 08_master/                               # remotion/, master_4k_prores.mov, deliverables/ (H.265), m365_exports/ (.xlsx, .docx)
+3. Verifiable Tooltip Cards ([POI-01] – [POI-12])
+
+Each card maps directly to a pin in the file tree and flowchart: what breaks in the real world, how our module neutralizes it, which Oracle pillar backs it, and the exact command/assertion to verify it.
+
+[POI-01] Unauthenticated Local/HTTP MCP Endpoints & Lateral Movement
+
+Industry Stress / Security Risk: Developers expose local MCP servers over HTTP without auth or allow unvetted workspace writes, letting rogue scripts or malicious web pages invoke local tools and read/write sensitive files.
+Hardened Implementation: 00_control_plane/interop_mcp_server.py wraps streamable-http in BearerAuthMiddleware checking MCP_AUTH_TOKEN, while local Windows discovery routes through sandboxed Windows On-Device Agent Registry (odr.exe).
+Oracle Anchor: NIST SP 800-207 Zero Trust Architecture & CMU SEI Threat Modeling reports (institutes_vault/).
+Verifiable Check:
+
+Bash
+curl -s -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:8765/mcp
+# MUST return 401 when Authorization: Bearer <MCP_AUTH_TOKEN> is omitted.
+[POI-02] Context Rot, Chat Truncation & Multi-Hour Project Amnesia
+
+Industry Stress / Security Risk: Summarizing long sessions across tools silently drops schemas, constraints, and edge-case decisions, causing downstream agents to hallucinate conflicting architectures.
+Hardened Implementation: context_lake/causal_graph.db + cas_blobs/ store 100% of raw payloads by immutable SHA-256 hash. Any platform calls ingest_totality() for the causal spine and streams full artifacts byte-for-byte via read_blob_slice().
+Oracle Anchor: Apache Arrow / Content-Addressed Storage patterns & Sectr durable session state (templates_vault/).
+Verifiable Check:
+
+SQL
+-- Verify zero broken blob pointers in causal_graph.db:
+SELECT COUNT(*) FROM causal_events WHERE blob_hash IS NULL OR byte_size = 0; -- Expected: 0
+[POI-03] Browser Automation Cookie & Banking Session Hijacking
+
+Industry Stress / Security Risk: Attaching --autoConnect or browser agents to a user's primary daily Chrome profile exposes banking, email, and admin cookies to prompt-injected web tabs.
+Hardened Implementation: Dedicated bridges/chrome_devtools_mcp_profile/ isolated Chrome profile (--user-data-dir) logged strictly into Google AI Studio (Playground + Build) with bounded convergence rounds and human review gates via SKILL.md.
+Oracle Anchor: NIST CSRC Browser/Session Isolation Guidelines (institutes_vault/).
+Verifiable Check: Launch Chrome with --user-data-dir=./bridges/chrome_devtools_mcp_profile and assert zero non-AI-Studio origin cookies exist before starting chrome-devtools-mcp --autoConnect.
+[POI-04] Enterprise Data Exfiltration & Stale Cloud Re-Indexing (M365)
+
+Industry Stress / Security Risk: Uploading proprietary scripts, unreleased financials, or 1TB project lakes into third-party cloud search indexes creates compliance leaks and version-sync nightmares.
+Hardened Implementation: 00_control_plane/m365_bridge.py + bridges/m365_federated_manifest/ uses M365 Federated MCP Connectors (data stays on your machine; Copilot queries live without copying/indexing) alongside local .docx/.xlsx round-trip sync (ingest_word_back_to_lake, ingest_excel_back_to_lake, ingest_outlook_replies).
+Oracle Anchor: BIS Open Tech verifiable statistics & EdgarTools XBRL schema discipline (lakehouse/).
+Verifiable Check: Run sync_finance_to_m365(), edit one budget cell in finance_unit_economics.xlsx, run ingest_excel_edits(), and verify the new DECISION row appears in causal_graph.db.
+[POI-05] Runaway Generative API Spend & Infinite Retry Loops
+
+Industry Stress / Security Risk: Unattended agent retries across 4K video/LLM APIs can burn thousands of dollars overnight on a single stuck shot or malformed prompt.
+Hardened Implementation: unified_engine.py (BudgetGuardExceeded) queries finance_spend_ledger before every paid generation across both universal blocks and phases/phase_06.py, halting execution deterministically if spent + pending > max_usd_budget.
+Oracle Anchor: Langfuse cost telemetry + Temporal bounded retry policies (templates_vault/).
+Verifiable Check: Set UnifiedSwarmEngine(..., max_usd_budget=0.01) and invoke a $0.05 block call -> must raise BudgetGuardExceeded before any external API request leaves the host.
+[POI-06] Silent File Tampering & Unverified Pipeline State Drift
+
+Industry Stress / Security Risk: When 10 autonomous agents or human editors touch scripts and configs, subtle undocumented edits break reproducibility and poison downstream runs.
+Hardened Implementation: seal_and_verify.py -> lake.seal_memory_stamp() hashes every hardened Python module + live causal sequence into context_lake/memory_stamp_v1.json and memory_stamps.
+Oracle Anchor: Galois Cryptol/SAW integrity specs & BIS Merkle-anchored provenance (institutes_vault/).
+Verifiable Check:
+
+Bash
+python -c "from interop_lake import LosslessContextLake; print(LosslessContextLake().verify_memory_stamp())"
+# Returns {"verified": true, "drifted_files": []}
+[POI-07] Cloud Safety-Filter False Positives Mid-Production
+
+Industry Stress / Security Risk: Mature/R-rated scripts ("Pixar for Grown-Ups": blood, noir violence, dark themes) routinely hit sudden cloud moderation blocks on Scene 14 of 20, stranding an entire film.
+Hardened Implementation: phases/phase_01.py tags mature/gritty scenes as LOCAL_UNCENSORED (Route C) at script time; phases/phase_06.py routes them cleanly to local headless ComfyUI (workflows/minimax_h3_clay2cinema_api.json) and fetches renders via /view—never hitting cloud filters.
+Oracle Anchor: CMU SEI architectural risk-triage separation (institutes_vault/).
+Verifiable Check: Assert every shot flagged with violent/mature tokens in 01_bible/manifest.json carries "route_tier": "LOCAL_UNCENSORED" before Phase 6 dispatches.
+[POI-08] Generative Spatial Drift & "AI Plastic" Geometry Collapse
+
+Industry Stress / Security Risk: Pure text-to-video mutates room layouts, reverses character left/right eye-lines across cuts, and drifts toward glossy synthetic faces over 10 minutes.
+Hardened Implementation: phases/phase_03.py auto-rigs .glb meshes via Meshy/Rodin and renders exact 24fps Blender grey-clay + depth passes (04_clay_passes/) matching the 180-degree camera rule, which phase_06.py injects into MiniMax H3 ref2va alongside weathered SSS look-plates.
+Oracle Anchor: OpenUSD, Objaverse-XL, and EPFL Mitsuba 3 physical scene standards (verification_engines/).
+Verifiable Check: Verify sum(v["frames"] for v in animatic.values()) == 14400 and confirm every clay_mp4 passes ffprobe 24fps validation prior to Phase 6.
+[POI-09] Multi-Speaker Lip-Sync Mouth Bleed & Dead-Eyed Compositing
+
+Industry Stress / Security Risk: Feeding a two-person shot directly into AI lip-sync causes both characters' mouths to move to one voice, while low-res faces blur teeth landmarks.
+Hardened Implementation: phases/phase_04.py exports isolated single-speaker dry WAV stems; phases/phase_07.py runs detect_speaker_bboxes() to crop each speaker individually, dispatches each crop + stem to Sync 3, and composites back with feathered alpha edges at locked 24fps.
+Oracle Anchor: FFmpeg libavfilter signal isolation + OIDN clean plate discipline (verification_engines/).
+Verifiable Check: Confirm len(edl[shot_id]) matches distinct isolated crop passes and verify zero clips deviate from r_frame_rate == 24/1.
+[POI-10] Prompt Drift & Catastrophic Regression During Self-Improvement
+
+Industry Stress / Security Risk: Naive "self-improving" agents blindly rewrite their own system prompts after one bad run, fixing one edge case while silently breaking 10 previously working behaviors.
+Hardened Implementation: recursive_trainer.py pairs Inner-Loop retry diagnosis with an Outer-Loop _shadow_replay_gate()—candidate SkillGenes are A/B scored against frozen historical defects in experience_bank (evals/shadow_replay_fixtures/) using cost-adjusted net utility (score - 0.15 * cost_units). Regressions are blocked from promotion.
+Oracle Anchor: Stanford DSPy (MIPROv2/GEPA) + UK AISI Inspect AI regression suites (templates_vault/).
+Verifiable Check: Inspect SELECT gene_id, is_active, avg_score FROM skill_genes ORDER BY version DESC;—only monotonically improving net-utility genes hold is_active = 1.
+[POI-11] Lossy Document Parsing & Hallucinated Numbers/Citations
+
+Industry Stress / Security Risk: Standard PDF scrapers scramble multi-column academic tables, SEC XBRL footnotes, and code blocks, causing agents to misread financial ratios or security specs.
+Hardened Implementation: oracle_nexus/ingest_oracle.py parses all technical PDFs, .docx, .xlsx, and emails through IBM/LF AI Docling, code repos through Tree-sitter, and SEC filings through EdgarTools—preserving exact table structure and source provenance before embedding.
+Oracle Anchor: Docling + EdgarTools + Z3/QuantLib deterministic verification (lakehouse/ + verification_engines/).
+Verifiable Check: Run oracle_nexus/ingest_oracle.py --verify-roundtrip and confirm 100% of extracted XBRL/table rows match source checksums with zero dropped columns.
+[POI-12] Multi-TB Retrieval Bottlenecks & Network-Dependent Knowledge Failure
+
+Industry Stress / Security Risk: Relying on live web search for foundational standards introduces latency, paywalls, link rot, and inconsistent retrieval across offline or high-security runs.
+Hardened Implementation: All 50 Oracle pillars index into embedded LanceDB + Qdrant + oracle.duckdb on local NVMe (oracle_nexus/lakehouse/), exposed locally via docling-mcp and mcp-server-qdrant for sub-50ms offline SQL + vector joins.
+Oracle Anchor: LanceDB, DuckDB, Qdrant, and Apache Arrow/Parquet (lakehouse/).
+Verifiable Check: Disconnect external internet, query mcp-server-qdrant for "NIST SP 800-207 zero trust" or "TLA+ safety invariant", and confirm <50ms primary-source retrieval straight off local NVMe.
+4. Delegation Routing Summary (How Any Call Executes Cleanly)
+
+Incoming Request Type	Entrypoint	Blocks Delegated	Security & Stress-Point Gates Engaged
+10-Min Adult-Pixar Film	UnifiedSwarmEngine.call_chain(1..10, domain="pixar_adult_cinema", use_native_cinema_worker=True)	All 01 → 10	[POI-05] BudgetGuard, [POI-07] Local ComfyUI Censorship Route, [POI-08] 3D Clay Lock, [POI-09] Speaker Isolation
+Finance Treasury / Audit	UnifiedSwarmEngine.call_chain([1,2,5,9], domain="finance_ops")	01, 02, 05, 09 + M365	[POI-04] Federated M365 Excel/Word, [POI-05] BudgetGuard, [POI-11] EdgarTools/QuantLib Grounding
+AI Studio Browser Sync	chrome-devtools-mcp --autoConnect + record_browser_bridge_event()	On-demand (01, 05, 07)	[POI-03] Isolated Chrome Profile, [POI-02] Lossless CAS Logging
+Surgical Repair / New Domain	engine.call_block(block_id=7, domain_id="ai_saas_product")	Single block + Outer Loop	[POI-01] Bearer MCP Auth, [POI-06] Memory Stamp Verification, [POI-10] Shadow-Replay Skill Gate
+Model 10:33 AM
+
+Thought
+Here is the Top 50 Global Compliance, Store-Gate, Benchmark, Dataset, and Legal-Credits Spine—curated specifically so any product, mobile app, AI pipeline, or commercial media release passes Apple App Store gates, Google Play gates, global security/stress audits, and statutory cover-page, registration, and end-credits mandates without blind spots.
+
+Pillar I: Apple App Store & iOS Release Gates (01–10)
+
+Enforced mechanically during binary upload (Xcode / Transporter) and human/automated App Review.
+
+Apple App Review Guideline 1.2 & 1.2.1 (UGC, AI Content Creation & Creator Moderation — Updated Oct 16, 2026): Any app generating or hosting AI/user content must ship in-app objectionable-content filtering, in-app abuse reporting with timely response, user blocking, published contact info, and strict bans on nonconsensual intimate imagery (NCII) , .
+Apple Privacy Manifest (PrivacyInfo.xcprivacy) & Required Reason APIs: Mandatory XML manifest compiled into the app and every third-party SDK declaring collected data categories, tracking domains, and approved justifications for sensitive OS APIs (file timestamps, disk space, UserDefaults).
+App Store Connect Age Tiers (4+, 9+, 13+, 16+, 18+) & Nov 16, 2026 Descriptors: Mandatory questionnaire declarations including Dating and Relationships (forces a minimum 18+ rating on AI companion apps with romantic/sexual flows) and Shared Location , , ``.
+US State App-Store Age Assurance & Parental Consent APIs: Compliance plumbing for TX (Jan 2026), UT (May 2026), LA (Jul 2026), and CA AB 1043 (effective Jan 1, 2027) passing OS-level minor age-bracket signals and gating In-App Purchases on parental consent , .
+Apple Third-Party AI Data Disclosure & Explicit Opt-In Gate: Apps sending personal or user-generated data to external AI endpoints must clearly disclose the third-party AI integration and obtain explicit user permission before transmission , .
+Apple Guidelines 2.1 (App Completeness), 4.2 (Minimum Functionality) & 4.3 (Spam): Anti-wrapper and anti-clone gate rejecting thin web-wraps or duplicate AI apps; requires complete App Review test accounts, demo flows, and configuration notes , .
+Apple App Transport Security (ATS) & Secure Enclave / Keychain Policy: Enforces TLS 1.2/1.3 (NSAllowsArbitraryLoads flagged in review) and hardware-backed credential storage rather than plaintext NSUserDefaults , .
+Apple StoreKit 2 / In-App Purchase & External Link Rules: Governs digital goods, AI credit packs, and subscriptions (including US storefront external payment-link rules) , .
+Apple App Privacy Nutrition Labels: Public App Store product-page disclosures mapping every SDK’s data collection (Data Used to Track You, Linked to You, Not Linked to You).
+Sign in with Apple (Guideline 4.8) & In-App Account Deletion (Guideline 5.1.1(v)): Mandatory privacy-preserving SSO if any third-party social login exists, plus instant self-service account deletion inside the app.
+Pillar II: Google Play Store & Android Release Gates (11–20)
+
+Enforced via Play Console policy checks, pre-launch reports, and binary manifest verification.
+
+Google Play Target API Level 36 Mandate (Android 16 — Aug 31, 2026): All new apps and updates must target API level 36 (Wear/Automotive 35; existing apps must target at least 35 to remain visible on newer devices) , , ``.
+Google Play 16 KB Memory Page Size Requirement (Feb 1, 2027): Mandatory native ELF alignment for all C/C++/NDK .so libraries (including embedded AI runtimes and media codecs) ``.
+Google Play AI-Generated Content Policy: Covered generative apps must provide in-app flagging/reporting mechanisms (a web link or email address alone fails review) alongside safeguards blocking restricted/harmful outputs , .
+Google Play User Data Policy for Third-Party AI Integrations: Clarified July 15, 2026—developers remain liable for disclosure, consent, and limited-use guarantees across external AI providers, even for short-lived/transient processing , .
+Google Play Integrity API & Android Key Attestation: Hardware-backed device, binary, and licensing attestation (MEETS_STRONG_INTEGRITY) preventing tampered APKs and automated API abuse ``.
+Google Play Data Safety Form & Web + In-App Account Deletion URL: Public store-listing table declaring encryption-in-transit, data sharing, and dual deletion paths (in-app button + public web URL) ``.
+Google Play Contacts, Location & Call-Log Restrictions (Digital Credentials API / SMS Retriever): Bans READ_CALL_LOG for phone-call verification and enforces stricter pre-review audits on Contacts (Oct 2026 / Jan 2027) and geofencing permissions , .
+Android Developer Verification & 12-Tester / 14-Day Closed Test Gate: Requires verified developer identity/D-U-N-S registration in Play Console (even for apps distributed outside Play on certified Android devices) and 14 continuous days of closed testing with 12 testers for new personal accounts , .
+Google Play Families Policy & Child Safety Standards: Strict ban on anonymous/random chat apps targeting minors, plus approved ad-SDK certification ``.
+Google Play Financial Features & IARC Content Rating Gate: Blocks unrated apps globally and demands central-bank/regulatory proof and APR disclosures on financial, loan, or crypto apps , .
+Pillar III: Global Benchmark Suites, Security Frameworks & Stress Tests (21–30)
+
+Standardized verification harnesses run before release sign-off.
+
+OWASP MASVS v2.1, MASTG & MASWE: The global mobile security standard covering Storage, Crypto, Authentication, Network, Platform, Code Quality, Resilience, and Privacy—paired with concrete test procedures (MASTG) and weakness IDs (MASWE) , , ``.
+OWASP Mobile Top 10 & OWASP Top 10 for LLM Applications (LLM01–LLM10): Industry risk baselines covering improper credential handling, supply-chain flaws, BOLA/broken API auth, prompt injection, and insecure plugin execution , , ``.
+MLCommons MLPerf (Training, Inference & Storage): Vendor-neutral hardware and inference latency/throughput benchmark suite ``.
+Stanford CRFM HELM (Holistic Evaluation of Language Models): Multi-dimensional evaluation scoring accuracy, calibration, robustness, fairness, bias, and toxicity across standard scenarios.
+EleutherAI lm-evaluation-harness & OpenAI simple-evals: Reproducible open-source harnesses running MMLU, GPQA, SimpleQA, HumanEval, and HealthBench ``.
+SWE-bench / SWE-bench Verified & LiveCodeBench: Repository-scale multi-file software patching and time-windowed, contamination-free coding stress tests ``.
+CAIS HarmBench & Meta CyberSecEval (Purple Llama): Standardized automated red-teaming suites for jailbreak refusal robustness and cybersecurity vulnerability generation ``.
+MMMU, MathVista & Video-MME: Global multimodal capability benchmarks testing college-level visual reasoning, visual mathematics, and long-form video comprehension ``.
+CyberArk FuzzyAI, NVIDIA garak & Giskard Scan: Automated adversarial LLM fuzzers and vulnerability scanners probing prompt leaks, sycophancy, and guardrail bypasses ``.
+k6 / Locust Load Suites + Android Monkey / Apple XCUITest UI Fuzzers: Production API rate-limit, BOLA authorization, and real-device (Secure Enclave / Keystore) stress tests , .
+Pillar IV: Globally Audited Training Datasets & Documentation Cards (31–40)
+
+Recognized training substrates and transparency records referenced in compliance disclosures.
+
+ImageNet (ILSVRC) & COCO (Common Objects in Context): Canonical vision benchmarks carrying explicit non-commercial research or CC-BY attribution terms.
+HuggingFace Common Pile v0.1 (8TB Openly Licensed Corpus): Curated exclusively from public-domain and permissively licensed sources to satisfy commercial copyright audits.
+Ai2 Dolma, FineWeb-Edu & FinePDFs: Transparent, deduplicated text and parsed-PDF pretraining corpora with reproducible filtering documentation.
+BigCode The Stack v2 (Software Heritage SWHID-Anchored): Permissive-license-filtered code corpus with cryptographic file provenance and opt-out compliance.
+Mozilla Common Voice & LibriSpeech / LibriTTS-R: Globally audited CC0 / CC-BY multilingual speech corpora for ASR and voice synthesis.
+DataComp-1B / LAION Filtered Web-Scale Indexes: Image-text training baselines accompanied by documented CSAM/NCII scrubbing and robots.txt/TDM opt-out logs.
+Wikimedia Enterprise / WikiText-103 (CC BY-SA 4.0): Foundational knowledge dumps requiring explicit Share-Alike attribution in product credits.
+PhysioNet MIMIC-IV, MedQA & PubMedQA: Clinical benchmarks requiring CITI human-subjects certification and signed Data Use Agreements (DUAs).
+C4 (Colossal Clean Crawled Corpus) & MS MARCO: Canonical English pretraining and passage-ranking IR datasets.
+Mitchell et al. Model Cards & Gebru et al. Datasheets for Datasets: Global documentation standards specifying intended use, out-of-scope warnings, demographic splits, and collection provenance.
+Pillar V: Licensing, Registration, Governance & Cover-Page / Credits Mandates (41–50)
+
+What legally sits on your Cover Page, Legal Notice, App Store Metadata, BOM, and Closing Credits.
+
+EU AI Act Art. 53(1)(c)–(d) Mandatory GPAI Training Data Summary Template & Copyright Policy: Legally binding public summary listing training modalities, dataset ranges, web-crawling/TDM opt-out compliance (Directive (EU) 2019/790), and rights-holder complaint channels—enforceable by the EU AI Office with fines up to €15M or 3% turnover , , ``.
+EU AI Act Art. 50(2) Synthetic Content Watermarking & AI Interaction Disclosure (Reg. (EU) 2026/1744): Mandatory user notice when interacting with AI and machine-readable provenance marking on synthetic media (legacy grace period ended Dec 2, 2026) ``.
+C2PA v2.1+ (Content Credentials) & SynthID: Cryptographically signed provenance manifests embedded inside exported images, video, and audio headers , .
+U.S. Copyright Office AI Registration & Authorship Disclosure (88 FR 16190 + 2025/2026 Reports): Mandatory disclosure and exclusion of more than de minimis AI-generated material on copyright filings; clarifies prompts alone do not confer authorship—only human selection, arrangement, and substantial modification qualify , , ``.
+SPDX v3.0 AI Profile & CycloneDX v1.6/1.7 ML-BOM / AI-BOM: Machine-readable Bill of Materials (bom.json) documenting model weights, training datasets, copyright assertions, and open-source component dependencies , , ``.
+OSI Licenses (MIT, Apache-2.0, GPL-3.0) & AI Licenses (OpenRAIL-M, OpenMDW, Llama/Gemma Terms): Exact LICENSE, NOTICE copyright lines, patent grants, and behavioral-use restrictions required inside Open Source Attributions and closing credits.
+ISO/IEC 42001 (AIMS), ISO/IEC 27001/27701 & NIST AI RMF (AI 600-1): Auditable management-system and generative-AI risk governance frameworks , , ``.
+CSA AI Controls Matrix (AICM) & OVERT Runtime Attestation Standard: 247-control cloud AI matrix mapped to ISO/NIST alongside cryptographic zero-egress governance attestations , .
+Privacy, Minor & Synthetic-Disclosure Statutes (GDPR Art. 13/22, CCPA/CPRA, COPPA, FTC 16 CFR Part 255/465): Cover-page Privacy Policy URL, DPO contact, Do-Not-Sell/Share link, automated-decision opt-out, and FTC deceptive-AI/synthetic endorsement disclosures.
+Publisher, Media & Legal Registration IDs (D-U-N-S, EIDR / ISAN, ISRC, DMCA Agent, Digital Replica Consent): Dun & Bradstreet organization ID (Apple/Google corporate verification), EIDR/ISAN audiovisual work IDs, ISRC audio track codes, U.S. Copyright Office DMCA Designated Agent registration, and talent/voice synthetic-replica license credits.
+Cover-Page, Legal Manifest & Closing Credits Template (Consolidated)
+
+Use this minimal schema as the Cover Page / LEGAL_CREDITS.md / Closing Scroll for every app or media release:
+
+Markdown
+# LEGAL COVER PAGE, PROVENANCE & CREDITS MANIFEST
+* **Title / App:** [Name] | **Version:** [SemVer] | **Publisher D-U-N-S:** [9-Digit ID]
+* **Work Identifiers:** EIDR / ISAN: [ID] | Bundle ID: [com.org.app] | USCO Reg. Disclosure: [Human authorship claimed; AI-assisted components disclosed per 88 FR 16190]
+* **Governance & Security Posture:** OWASP MASVS v2.1 [MAS-L1/L2] | Target Android API 36 | Apple PrivacyInfo.xcprivacy Verified | NIST AI RMF / ISO 42001 Aligned
+* **AI & Provenance Disclosures:** Contains synthetic/AI-assisted media (EU AI Act Art. 50) signed with C2PA Content Credentials. Third-party AI processing disclosed with explicit user consent.
+* **EU AI Act Art. 53 GPAI Summary & AIBOM:** Public Training Summary URL: [https://...] | Machine-Readable AI-BOM: [cyclonedx-aibom.json / spdx-3.0.json]
+* **Safety & Reporting Controls:** In-App Content Flagging & Block Active | Age Tier: [18+ / 16+ / 13+ / 4+] | Account Deletion: [In-App + Web URL]
+* **Open-Source & Dataset Attributions:** Incorporates MIT, Apache-2.0 (see NOTICE), CC-BY-SA 4.0, and OpenRAIL-M components.
+* **Compliance Contacts:** Privacy / DPO: [email] | DMCA Agent Reg. #: [ID] | Support / Abuse Escalation: [email/URL]
