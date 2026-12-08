@@ -46,16 +46,27 @@ const MAX_FETCH_BYTES = 15000;
 const MAX_REDIRECT_HOPS = 3;
 
 const SECRET_SCRUB_PATTERNS = [
-  /AIza[0-9A-Za-z\-_]{20,}/g,
-  /sk-[0-9A-Za-z\-_]{16,}/g,
+  /AIza[0-9A-Za-z\-_]{16,}/g,
+  /pplx-[0-9A-Za-z]{8,}/g,
+  /hf_[0-9A-Za-z]{8,}/g,
+  /sk-or-v1-[0-9A-Za-z]{8,}/g,
+  /sk-[0-9A-Za-z\-_]{12,}/g,
   /ghp_[0-9A-Za-z]{20,}/g,
+  /ya29\.[0-9A-Za-z\-._]{10,}/g,
   /Bearer\s+[0-9A-Za-z\-._~+/]+=*/gi,
+  /Basic\s+[A-Za-z0-9+/=]{8,}/gi,
+  /([?&](?:key|token|access_token|api_key|secret)=)[^&\s]+/gi,
 ];
 
 export function redactSensitiveText(input: string): string {
   let out = String(input ?? '');
-  for (const pattern of SECRET_SCRUB_PATTERNS) {
-    out = out.replace(pattern, '[REDACTED_SECRET]');
+  for (let i = 0; i < SECRET_SCRUB_PATTERNS.length; i++) {
+    const pattern = SECRET_SCRUB_PATTERNS[i];
+    if (i === SECRET_SCRUB_PATTERNS.length - 1) {
+      out = out.replace(pattern, '$1[REDACTED]');
+    } else {
+      out = out.replace(pattern, '[REDACTED_SECRET]');
+    }
   }
   return out;
 }
@@ -64,7 +75,13 @@ export function isBlockedPrivateOrLoopbackIp(ip: string): boolean {
   const normalized = ip.trim().toLowerCase().replace(/^\[|\]$/g, '');
   if (!normalized) return true;
   if (normalized === '::1' || normalized === '0:0:0:0:0:0:0:1' || normalized === '::') return true;
-  if (normalized.startsWith('fc') || normalized.startsWith('fd') || normalized.startsWith('fe80:')) {
+  if (
+    normalized.startsWith('fc') ||
+    normalized.startsWith('fd') ||
+    normalized.startsWith('fe80:') ||
+    normalized.startsWith('ff') ||
+    normalized.startsWith('64:ff9b:')
+  ) {
     return true;
   }
 
@@ -90,6 +107,7 @@ export function isBlockedPrivateOrLoopbackIp(ip: string): boolean {
     if (a === 172 && b >= 16 && b <= 31) return true;
     if (a === 192 && b === 168) return true;
     if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
   }
   return false;
 }
@@ -98,6 +116,9 @@ export async function assertSafePublicHttpUrl(
   rawUrl: string,
   lookupFn: typeof dns.lookup = dns.lookup
 ): Promise<URL> {
+  if (/[\x00-\x1f\x7f]/.test(rawUrl)) {
+    throw new Error('Blocked URL containing control characters');
+  }
   const parsed = new URL(rawUrl);
   if (!['http:', 'https:'].includes(parsed.protocol)) {
     throw new Error('Only http and https protocols are allowed');
@@ -105,8 +126,9 @@ export async function assertSafePublicHttpUrl(
   if (parsed.username || parsed.password) {
     throw new Error('URLs with embedded credentials are not allowed');
   }
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
   if (
+    !host ||
     host === 'localhost' ||
     host.endsWith('.localhost') ||
     host.endsWith('.local') ||

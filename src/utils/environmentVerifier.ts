@@ -1,4 +1,4 @@
-import { buildModuleBreakdownFromCoverage, RawCoverageFileInput } from './testMetricsStore';
+import { buildModuleBreakdownFromCoverage, type RawCoverageFileInput } from './testMetricsStore.ts';
 
 export interface EnvironmentProbeCheck {
   id: string;

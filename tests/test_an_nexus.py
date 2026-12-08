@@ -243,5 +243,44 @@ class AssertionsA1AndA2Tests(unittest.TestCase):
             a2_pinned_attestation("f5d157bf" + "0" * 56, V4_REAL_PIN)
 
 
+class SqliteWalVdbeFts5Tests(unittest.TestCase):
+    def test_wal_migration_idempotent_and_readonly_vdbe_fails_closed(self) -> None:
+        import sqlite3
+        from an_nexus.db_migration import apply_default_vault_migrations
+        from an_nexus.fts5_search import escape_fts5_query, search_fts
+        from an_nexus.vdbe_authorizer import open_readonly_vault_db
+
+        with tempfile.TemporaryDirectory() as td:
+            db_path = Path(td) / "vault.db"
+            conn = sqlite3.connect(str(db_path))
+            conn.execute("PRAGMA journal_mode = WAL")
+            first = apply_default_vault_migrations(conn)
+            second = apply_default_vault_migrations(conn)
+            self.assertGreaterEqual(len(first.applied), 1)
+            self.assertEqual(second.applied, [])
+            conn.execute(
+                "INSERT INTO vault_docs (title, heading, body, source) VALUES (?, ?, ?, ?)",
+                ("Vault Spec", "WAL", "Mercury encryption and NEAR safety probe", "unit"),
+            )
+            conn.commit()
+            conn.close()
+
+            ro = open_readonly_vault_db(db_path)
+            try:
+                with self.assertRaises(sqlite3.DatabaseError):
+                    ro.execute("DROP TABLE vault_docs")
+                with self.assertRaises(sqlite3.DatabaseError):
+                    ro.execute(
+                        "INSERT INTO vault_docs (title, heading, body, source) VALUES ('x','x','x','x')"
+                    )
+                safe_q = escape_fts5_query('NEAR(OR NOT title:secret) "wal"')
+                self.assertNotIn("NEAR", safe_q)
+                self.assertNotIn(":", safe_q)
+                hits = search_fts(ro, "Mercury NEAR safety")
+                self.assertEqual(len(hits), 1)
+            finally:
+                ro.close()
+
+
 if __name__ == "__main__":
     unittest.main()

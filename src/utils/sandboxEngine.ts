@@ -478,15 +478,23 @@ export default app;
     function renderTasks() {
       const container = document.getElementById('taskList');
       if (!container) return;
-      container.innerHTML = localTasks.map(t => \`
-        <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800 text-xs text-slate-300 flex items-center justify-between hover:border-slate-700 transition-colors">
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full \${t.status === 'completed' ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'}"></span>
-            <span>\${t.title}</span>
-          </div>
-          <span class="text-[10px] font-mono text-cyan-400">\${t.id} · \${t.status}</span>
-        </div>
-      \`).join('');
+      container.replaceChildren();
+      for (const t of localTasks) {
+        const card = document.createElement('div');
+        card.className = 'p-3 rounded-lg bg-slate-950/80 border border-slate-800 text-xs text-slate-300 flex items-center justify-between hover:border-slate-700 transition-colors';
+        const left = document.createElement('div');
+        left.className = 'flex items-center gap-2';
+        const dot = document.createElement('span');
+        dot.className = 'w-2 h-2 rounded-full ' + (t.status === 'completed' ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse');
+        const titleSpan = document.createElement('span');
+        titleSpan.textContent = String(t.title);
+        left.append(dot, titleSpan);
+        const statusSpan = document.createElement('span');
+        statusSpan.className = 'text-[10px] font-mono text-cyan-400';
+        statusSpan.textContent = String(t.id) + ' · ' + String(t.status);
+        card.append(left, statusSpan);
+        container.appendChild(card);
+      }
     }
 
     function addTask(e) {

@@ -79,6 +79,9 @@ def _python_authorizer(
 ) -> int:
     if action in _ALLOWED_CODES:
         return SQLITE_OK
+    # SQLite FTS5 checks PRAGMA data_version on read-only queries to track WAL updates
+    if action == SQLITE_PRAGMA and arg1 == "data_version" and arg2 is None:
+        return SQLITE_OK
     return SQLITE_DENY
 
 
@@ -93,6 +96,16 @@ def open_readonly_vault_db(path: str | Path) -> sqlite3.Connection:
     conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
     conn.execute("PRAGMA query_only = ON")
     conn.execute("PRAGMA foreign_keys = ON")
+    # Pre-initialize FTS5 virtual table metadata before enabling the authorizer
+    # so SQLite does not need schema-loader updates at query time.
+    try:
+        has_fts = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='vault_fts'"
+        ).fetchone()
+        if has_fts:
+            conn.execute("SELECT 1 FROM vault_fts LIMIT 0").fetchall()
+    except sqlite3.Error:
+        pass
     install_readonly_authorizer(conn)
     return conn
 

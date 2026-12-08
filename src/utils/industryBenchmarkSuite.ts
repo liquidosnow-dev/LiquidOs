@@ -8,33 +8,38 @@ import {
   canonicalize,
   digestCanonical,
   fullScanEqual,
-} from './contractRegistry';
+} from './contractRegistry.ts';
 import {
   appendSubstrateLedger,
   validateSqlRuleS4,
   verifyIngressToken,
   verifySubstrateLedger,
-} from './sovereignSubstrate';
+} from './sovereignSubstrate.ts';
 import {
   createAuthoritativeControlPlaneEngine,
   verifyReceiptWithKeyring,
-} from './serverControlPlane';
+} from './serverControlPlane.ts';
 import {
   createDeploymentOrchestrator,
   stripJsonCommentsSafe,
   verifyHonoCloudflareServiceLink,
-} from './deploymentOrchestrator';
+} from './deploymentOrchestrator.ts';
 import {
   validateAssetLinksPayload,
   validateManifestPayload,
-} from './environmentVerifier';
-import { buildSnippetPreviewHtml, createSnippetArtifact } from './artifactPreview';
+} from './environmentVerifier.ts';
+import { buildSnippetPreviewHtml, createSnippetArtifact } from './artifactPreview.ts';
 import {
   assertSafePublicHttpUrl,
   executeToolPayload,
   fetchToolPayload,
-} from '../server/toolHandlers';
-import { validateIngestPath } from './onDeviceFs';
+} from '../server/toolHandlers.ts';
+import {
+  getLlamaCircuitBreakerState,
+  resetLlamaCircuitBreakers,
+  runLlamaProviderChat,
+} from '../server/llamaProviders.ts';
+import { validateIngestPath } from './onDeviceFs.ts';
 
 export type BenchmarkDomain =
   | 'crypto-parity'
@@ -763,6 +768,215 @@ export async function runIndustryBenchmarkSuite(
             } finally {
               fs.rmSync(tempDir, { recursive: true, force: true });
             }
+          }
+        ),
+
+      () =>
+        recordScenario(
+          'crypto-unicode-normalization-parity',
+          'crypto-parity',
+          'Unicode NFC vs NFD Non-Coercion & Exact Canonical Digest Separation',
+          iter,
+          'NFC ("é") and decomposed NFD ("e\\u0301") remain distinct without lossy normalization and compute identical hashes across TS & Python.',
+          false,
+          () => {
+            const nfcObj = { label: '\u00e9', seed: fuzzInt };
+            const nfdObj = { label: 'e\u0301', seed: fuzzInt };
+            const nfcCan = canonicalize(nfcObj);
+            const nfdCan = canonicalize(nfdObj);
+            const digestsDistinct = digestCanonical(nfcObj) !== digestCanonical(nfdObj);
+
+            if (!includePython) {
+              return {
+                passed: !fullScanEqual(nfcCan, nfdCan) && digestsDistinct,
+                observed: `nfcDistinctFromNfd=${digestsDistinct} (Python skipped)`,
+              };
+            }
+            const pyProc = spawnSync('python3', ['-I', '-c', PYTHON_PARITY_PROBE], {
+              input: JSON.stringify([JSON.stringify(nfcObj), JSON.stringify(nfdObj)]),
+              encoding: 'utf8',
+              timeout: 4000,
+            });
+            if (pyProc.status !== 0) {
+              return { passed: false, observed: `Python exited ${pyProc.status}` };
+            }
+            const pyOut = JSON.parse(pyProc.stdout.trim()) as Array<{ canonical: string; sha256: string }>;
+            const parityOk =
+              pyOut.length === 2 &&
+              fullScanEqual(nfcCan, pyOut[0].canonical) &&
+              fullScanEqual(nfdCan, pyOut[1].canonical) &&
+              digestCanonical(nfcObj) === pyOut[0].sha256 &&
+              digestCanonical(nfdObj) === pyOut[1].sha256;
+            return {
+              passed: parityOk && digestsDistinct,
+              observed: `nfcNfdSeparation=${digestsDistinct}, pyParity=${parityOk}`,
+            };
+          }
+        ),
+
+      () =>
+        recordScenario(
+          'byok-circuit-breaker-abort',
+          'sandbox-byok',
+          'Provider Circuit Breaker Recovery, Retry Budget & Request Cancellation',
+          iter,
+          'Consecutive 5xx trips breaker open (503 fast-fail), cools down into half-open, recovers to closed on 200 OK, and honors AbortSignal cancellation.',
+          true,
+          async () => {
+            resetLlamaCircuitBreakers();
+            let calls = 0;
+            const failFetch: typeof fetch = async () => {
+              calls += 1;
+              return new Response('upstream overload', { status: 503 });
+            };
+            const t0 = Date.now();
+            await runLlamaProviderChat(
+              { provider: 'ollama', messages: [{ role: 'user', content: 'ping' }], maxRetries: 0, nowMs: t0 },
+              failFetch
+            );
+            await runLlamaProviderChat(
+              { provider: 'ollama', messages: [{ role: 'user', content: 'ping' }], maxRetries: 0, nowMs: t0 + 10 },
+              failFetch
+            );
+            await runLlamaProviderChat(
+              { provider: 'ollama', messages: [{ role: 'user', content: 'ping' }], maxRetries: 0, nowMs: t0 + 20 },
+              failFetch
+            );
+            const tripped = getLlamaCircuitBreakerState(t0 + 25).ollama.state === 'open';
+
+            const fastFail = await runLlamaProviderChat(
+              { provider: 'ollama', messages: [{ role: 'user', content: 'ping' }], maxRetries: 0, nowMs: t0 + 100 },
+              failFetch
+            );
+            const fastFailed = !fastFail.ok && fastFail.statusCode === 503 && calls === 3;
+
+            const recoverFetch: typeof fetch = async () =>
+              new Response(JSON.stringify({ model: 'llama3.2:latest', choices: [{ message: { content: 'pong' } }] }), {
+                status: 200,
+                headers: { 'content-type': 'application/json' },
+              });
+            const recovered = await runLlamaProviderChat(
+              { provider: 'ollama', messages: [{ role: 'user', content: 'ping' }], maxRetries: 1, nowMs: t0 + 20_000 },
+              recoverFetch
+            );
+            const closedAgain = recovered.ok && getLlamaCircuitBreakerState(t0 + 20_001).ollama.state === 'closed';
+
+            const ac = new AbortController();
+            ac.abort();
+            const cancelled = await runLlamaProviderChat(
+              { provider: 'ollama', messages: [{ role: 'user', content: 'ping' }], signal: ac.signal, nowMs: t0 + 20_010 },
+              recoverFetch
+            );
+            resetLlamaCircuitBreakers();
+
+            const passed = tripped && fastFailed && closedAgain && !cancelled.ok && cancelled.statusCode === 499;
+            return {
+              passed,
+              observed: `tripped=${tripped}, fastFailed=${fastFailed}, recovered=${closedAgain}, abortCancelled=${!cancelled.ok && cancelled.statusCode === 499}`,
+            };
+          }
+        ),
+
+      () =>
+        recordScenario(
+          'abuse-encoded-ip-ssrf',
+          'abuse-ssrf',
+          'Encoded Integer/Octal/IPv6-Multicast SSRF Bypass Blocking',
+          iter,
+          'Reject integer IPv4 (2130706433), octal loopback (0177.0.0.1), IPv6 multicast (ff02::1), NAT64 (64:ff9b::), and control characters.',
+          true,
+          async () => {
+            const bypassUrls = [
+              'http://2130706433/admin',
+              'http://0177.0.0.1:3000/api/health',
+              'http://[ff02::1]/multicast',
+              'http://[64:ff9b::7f00:1]/nat64',
+              'https://example.com\nX-Injected: 1',
+            ];
+            let blockedCount = 0;
+            for (const u of bypassUrls) {
+              const r = await fetchToolPayload({ url: u });
+              if (r.statusCode === 400 && !r.body.success) blockedCount++;
+            }
+            return {
+              passed: blockedCount === bypassUrls.length,
+              observed: `encodedBypassBlocked=${blockedCount}/${bypassUrls.length}`,
+            };
+          }
+        ),
+
+      () =>
+        recordScenario(
+          'storage-python-wal-vdbe-fts5',
+          'storage-sql',
+          'Python SQLite WAL Migrations, Fail-Closed VDBE Authorizer & FTS5 Neutralization',
+          iter,
+          'Applies versioned SQL migrations idempotently, blocks SQLite DROP/INSERT via VDBE authorizer, and neutralizes FTS5 operator injection.',
+          true,
+          () => {
+            if (!includePython) {
+              return { passed: true, observed: 'Python skipped by config' };
+            }
+            const pyScript = `
+import json, sqlite3, tempfile
+from pathlib import Path
+from an_nexus.db_migration import apply_default_vault_migrations
+from an_nexus.fts5_search import escape_fts5_query, search_fts
+from an_nexus.vdbe_authorizer import open_readonly_vault_db
+
+with tempfile.TemporaryDirectory() as td:
+    db_path = Path(td) / "vault.db"
+    conn = sqlite3.connect(str(db_path))
+    conn.execute("PRAGMA journal_mode = WAL")
+    r1 = apply_default_vault_migrations(conn)
+    r2 = apply_default_vault_migrations(conn)
+    conn.execute("INSERT INTO vault_docs (title, heading, body, source) VALUES (?, ?, ?, ?)",
+                 ("Chaos Title", "WAL", "Tokenization and NEAR operator safety check", "unit"))
+    conn.commit()
+    conn.close()
+
+    ro = open_readonly_vault_db(db_path)
+    drop_blocked = False
+    try:
+        ro.execute("DROP TABLE vault_docs")
+    except sqlite3.DatabaseError:
+        drop_blocked = True
+    insert_blocked = False
+    try:
+        ro.execute("INSERT INTO vault_docs (title, heading, body, source) VALUES ('x','x','x','x')")
+    except sqlite3.DatabaseError:
+        insert_blocked = True
+    escaped = escape_fts5_query('NEAR(OR NOT title:secret) "wal"')
+    hits = search_fts(ro, 'Tokenization NEAR operator')
+    ro.close()
+    print(json.dumps({
+        "idempotent": len(r1.applied) >= 1 and len(r2.applied) == 0,
+        "drop_blocked": drop_blocked,
+        "insert_blocked": insert_blocked,
+        "escaped_ok": "NEAR" not in escaped and ":" not in escaped,
+        "hits": len(hits),
+    }))
+`;
+            const proc = spawnSync('python3', ['-c', pyScript], {
+              cwd: process.cwd(),
+              encoding: 'utf8',
+              timeout: 5000,
+            });
+            if (proc.status !== 0) {
+              return { passed: false, observed: `Python exited ${proc.status}: ${proc.stderr}` };
+            }
+            const res = JSON.parse(proc.stdout.trim()) as {
+              idempotent: boolean;
+              drop_blocked: boolean;
+              insert_blocked: boolean;
+              escaped_ok: boolean;
+              hits: number;
+            };
+            const ok = res.idempotent && res.drop_blocked && res.insert_blocked && res.escaped_ok && res.hits >= 1;
+            return {
+              passed: ok,
+              observed: `idempotent=${res.idempotent}, dropBlocked=${res.drop_blocked}, insertBlocked=${res.insert_blocked}, ftsSafe=${res.escaped_ok}, hits=${res.hits}`,
+            };
           }
         ),
     ];

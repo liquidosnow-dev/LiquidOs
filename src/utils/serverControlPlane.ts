@@ -516,6 +516,51 @@ interface StoredControlPlaneStateFile {
   transactionsById: Record<string, PersistedTransactionRecord>;
 }
 
+export function checkSameOriginRequest(params: {
+  origin?: string | null;
+  referer?: string | null;
+  host?: string | null;
+  forwardedHost?: string | null;
+}): { allowed: boolean; reason?: string } {
+  const rawOrigin = params.origin?.trim() || params.referer?.trim();
+  if (!rawOrigin) {
+    return { allowed: true };
+  }
+
+  try {
+    const parsedOrigin = new URL(rawOrigin);
+    if (parsedOrigin.protocol !== 'http:' && parsedOrigin.protocol !== 'https:') {
+      return { allowed: false, reason: 'Unsupported Origin protocol rejected.' };
+    }
+    const originHost = parsedOrigin.host.toLowerCase();
+    const candidateHosts = [params.host, params.forwardedHost]
+      .flatMap((h) => (typeof h === 'string' ? h.split(',') : []))
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean);
+
+    if (candidateHosts.length === 0) {
+      return { allowed: true };
+    }
+
+    const matched = candidateHosts.some((normalizedHost) => {
+      if (originHost === normalizedHost) return true;
+      const isLocalOrigin = parsedOrigin.hostname === '127.0.0.1' || parsedOrigin.hostname === 'localhost';
+      const isLocalTarget = normalizedHost.startsWith('127.0.0.1') || normalizedHost.startsWith('localhost');
+      return isLocalOrigin && isLocalTarget;
+    });
+
+    if (!matched) {
+      return {
+        allowed: false,
+        reason: `Cross-origin request rejected (Origin ${originHost} != Host ${candidateHosts.join(', ')}).`,
+      };
+    }
+    return { allowed: true };
+  } catch {
+    return { allowed: false, reason: 'Malformed Origin header rejected.' };
+  }
+}
+
 export function createAuthoritativeControlPlaneEngine(options?: {
   initialActive?: boolean;
   stateDir?: string;
@@ -786,7 +831,9 @@ export function createAuthoritativeControlPlaneEngine(options?: {
     path: string;
     bearerToken?: string | null;
     origin?: string | null;
+    referer?: string | null;
     host?: string | null;
+    forwardedHost?: string | null;
     requestedWorkspaceId?: string | null;
     requestedMode?: string | null;
     nonce?: string | null;
@@ -806,28 +853,19 @@ export function createAuthoritativeControlPlaneEngine(options?: {
     }
 
     // 1. CSRF / Cross-Origin enforcement for browser-initiated mutating/sensitive endpoints
-    if (rule.csrfAndOriginProtected && params.origin) {
-      try {
-        const parsedOrigin = new URL(params.origin);
-        const normalizedHost = (params.host || '').toLowerCase();
-        const originHost = parsedOrigin.host.toLowerCase();
-        const isLocalhostMatch =
-          (parsedOrigin.hostname === '127.0.0.1' || parsedOrigin.hostname === 'localhost') &&
-          (normalizedHost.startsWith('127.0.0.1') || normalizedHost.startsWith('localhost'));
-        if (normalizedHost && originHost !== normalizedHost && !isLocalhostMatch) {
-          return {
-            allowed: false,
-            status: 403,
-            code: 'ERR_ORIGIN_MISMATCH',
-            reason: `Cross-origin request rejected (Origin ${originHost} != Host ${normalizedHost}).`,
-          };
-        }
-      } catch {
+    if (rule.csrfAndOriginProtected) {
+      const originCheck = checkSameOriginRequest({
+        origin: params.origin,
+        referer: params.referer,
+        host: params.host,
+        forwardedHost: params.forwardedHost,
+      });
+      if (!originCheck.allowed) {
         return {
           allowed: false,
           status: 403,
           code: 'ERR_ORIGIN_MISMATCH',
-          reason: 'Malformed Origin header rejected.',
+          reason: originCheck.reason || 'Cross-origin request rejected.',
         };
       }
     }

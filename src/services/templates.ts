@@ -269,18 +269,25 @@ id  | hook_name             | barrier_type   | status    | mtu_bytes
 
     function addAuditRow(action = 'TRANSACTION_COMMIT', entity = 'vault_core', info = 'Committed to SQLite WAL') {
       const tbody = document.getElementById('ledger-body');
+      if (!tbody) return;
       const tr = document.createElement('tr');
       tr.className = 'hover:bg-slate-800/30 transition-all';
       const fakeHash = Math.random().toString(16).substring(2, 10) + '...' + Math.random().toString(16).substring(2, 5);
       const prevHash = '8f43a9b2...0c1';
-      tr.innerHTML = \`
-        <td class="py-2 px-3 text-cyan-400">\${ledgerCount++}</td>
-        <td class="py-2 px-3 text-slate-200 font-bold">\${action}</td>
-        <td class="py-2 px-3 text-slate-400">\${entity}</td>
-        <td class="py-2 px-3 text-slate-400 truncate max-w-[140px] font-mono">\${fakeHash}</td>
-        <td class="py-2 px-3 text-slate-500 font-mono">\${prevHash}</td>
-        <td class="py-2 px-3 text-emerald-400 font-semibold">VALID</td>
-      \`;
+      const cells = [
+        { cls: 'py-2 px-3 text-cyan-400', text: String(ledgerCount++) },
+        { cls: 'py-2 px-3 text-slate-200 font-bold', text: String(action) },
+        { cls: 'py-2 px-3 text-slate-400', text: String(entity) },
+        { cls: 'py-2 px-3 text-slate-400 truncate max-w-[140px] font-mono', text: fakeHash },
+        { cls: 'py-2 px-3 text-slate-500 font-mono', text: prevHash },
+        { cls: 'py-2 px-3 text-emerald-400 font-semibold', text: 'VALID' }
+      ];
+      for (const c of cells) {
+        const td = document.createElement('td');
+        td.className = c.cls;
+        td.textContent = c.text;
+        tr.appendChild(td);
+      }
       tbody.prepend(tr);
     }
 
@@ -291,7 +298,6 @@ id  | hook_name             | barrier_type   | status    | mtu_bytes
       document.getElementById('state-label').textContent = 'FAULT DETECTED: ROLLBACK_TO_SOURCE';
       document.getElementById('state-label').className = 'text-xs font-mono font-bold text-rose-400';
       setTimeout(() => {
-        alert('Security Enclave TEE detected tamper alteration on SHA-256 Audit Ledger. Triggered automatic ROLLBACK_TO_SOURCE as specified in Pi Pipeline Architecture.');
         updateStepper();
       }, 200);
     }
@@ -304,15 +310,23 @@ id  | hook_name             | barrier_type   | status    | mtu_bytes
     function runVectorQuery() {
       const q = document.getElementById('vec-query').value;
       const res = document.getElementById('vec-results');
-      res.innerHTML = \`
-        <div class="p-3 bg-slate-950/70 border border-purple-900/40 rounded-lg flex items-center justify-between">
-          <div>
-            <div class="text-xs font-semibold text-purple-300">pi_pipeline_hook_router.ts · AST Allow-list Check</div>
-            <div class="text-[11px] text-slate-400">Query matched "\${q}" against LanceDB 1536-dim embeddings.</div>
-          </div>
-          <div class="text-xs font-mono font-bold text-emerald-400">Score: 0.982</div>
-        </div>
-      \`;
+      if (!res) return;
+      res.replaceChildren();
+      const card = document.createElement('div');
+      card.className = 'p-3 bg-slate-950/70 border border-purple-900/40 rounded-lg flex items-center justify-between';
+      const left = document.createElement('div');
+      const heading = document.createElement('div');
+      heading.className = 'text-xs font-semibold text-purple-300';
+      heading.textContent = 'pi_pipeline_hook_router.ts · AST Allow-list Check';
+      const detail = document.createElement('div');
+      detail.className = 'text-[11px] text-slate-400';
+      detail.textContent = 'Query matched "' + String(q) + '" against LanceDB 1536-dim embeddings.';
+      left.append(heading, detail);
+      const score = document.createElement('div');
+      score.className = 'text-xs font-mono font-bold text-emerald-400';
+      score.textContent = 'Score: 0.982';
+      card.append(left, score);
+      res.appendChild(card);
     }
   </script>
 </body>

@@ -23,7 +23,7 @@ export type FetchToolServerInput = z.infer<typeof FetchToolSchema>;
  * TanStack Start server function backing `/api/tools/execute`
  */
 export const executeToolServerFn = createServerFn({ method: 'POST' })
-  .inputValidator((input: unknown) => ExecuteToolSchema.parse(input))
+  .validator((input: unknown) => ExecuteToolSchema.parse(input))
   .handler(async ({ data }): Promise<ExecuteToolResult> => {
     return executeToolPayload({
       code: data.code,
@@ -35,7 +35,7 @@ export const executeToolServerFn = createServerFn({ method: 'POST' })
  * TanStack Start server function backing `/api/tools/fetch`
  */
 export const fetchToolServerFn = createServerFn({ method: 'POST' })
-  .inputValidator((input: unknown) => FetchToolSchema.parse(input))
+  .validator((input: unknown) => FetchToolSchema.parse(input))
   .handler(async ({ data }): Promise<FetchToolResult> => {
     const res = await fetchToolPayload({ url: data.url });
     return res.body;

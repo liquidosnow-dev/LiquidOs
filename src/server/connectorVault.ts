@@ -53,7 +53,8 @@ export function redactSecrets(raw: unknown): string {
   const input = typeof raw === 'string' ? raw : raw instanceof Error ? raw.message : String(raw ?? '');
   return input
     .replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED]')
-    .replace(/\b(ya29\.[A-Za-z0-9\-._]+|AIza[A-Za-z0-9\-_]{10,}|pplx-[A-Za-z0-9]{8,}|hf_[A-Za-z0-9]{8,}|sk-or-v1-[A-Za-z0-9]{8,}|sk-[A-Za-z0-9\-_]{12,})\b/g, '[REDACTED_TOKEN]')
+    .replace(/Basic\s+[A-Za-z0-9+/=]{8,}/gi, 'Basic [REDACTED]')
+    .replace(/\b(ya29\.[A-Za-z0-9\-._]+|AIza[A-Za-z0-9\-_]{10,}|ghp_[A-Za-z0-9]{20,}|pplx-[A-Za-z0-9]{8,}|hf_[A-Za-z0-9]{8,}|sk-or-v1-[A-Za-z0-9]{8,}|sk-[A-Za-z0-9\-_]{12,})\b/g, '[REDACTED_TOKEN]')
     .replace(/([?&](?:key|token|access_token|api_key|secret)=)[^&\s]+/gi, '$1[REDACTED]');
 }
 
@@ -114,9 +115,18 @@ function readVaultStore(filePath = VAULT_FILE): Record<string, Record<string, Se
 
 function writeVaultStore(store: Record<string, Record<string, SealedVaultEntry>>, filePath = VAULT_FILE): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmp = `${filePath}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
-  fs.renameSync(tmp, filePath);
+  const tmp = `${filePath}.${process.pid}.${Date.now()}.${crypto.randomUUID()}.tmp`;
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(store, null, 2), { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmp, filePath);
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+    } catch {
+      // ignore temp cleanup failure
+    }
+    throw err;
+  }
 }
 
 export function saveSealedConnectorToken(params: {

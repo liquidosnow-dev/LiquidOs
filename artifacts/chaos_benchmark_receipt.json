@@ -3,38 +3,38 @@
   "seed": 1337,
   "iterations": 1,
   "timeoutMs": 25000,
-  "startedAtIso": "2026-12-05T07:49:26.137Z",
-  "durationMs": 2161,
+  "startedAtIso": "2026-12-08T01:31:08.345Z",
+  "durationMs": 2291,
   "verdict": "PASS",
-  "totalScenarios": 11,
-  "passedScenarios": 11,
+  "totalScenarios": 15,
+  "passedScenarios": 15,
   "failedScenarios": 0,
   "secretLeakDetected": false,
   "timedOut": false,
   "domainSummary": {
     "crypto-parity": {
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "avgMs": 21.75
+    },
+    "sandbox-byok": {
       "total": 3,
       "passed": 3,
       "failed": 0,
-      "avgMs": 15
-    },
-    "sandbox-byok": {
-      "total": 2,
-      "passed": 2,
-      "failed": 0,
-      "avgMs": 1008
+      "avgMs": 690
     },
     "abuse-ssrf": {
-      "total": 2,
-      "passed": 2,
+      "total": 3,
+      "passed": 3,
       "failed": 0,
-      "avgMs": 39.5
+      "avgMs": 5.33
     },
     "storage-sql": {
-      "total": 2,
-      "passed": 2,
+      "total": 3,
+      "passed": 3,
       "failed": 0,
-      "avgMs": 2.5
+      "avgMs": 34
     },
     "genui-uri": {
       "total": 1,
@@ -51,15 +51,26 @@
   },
   "scenarios": [
     {
-      "id": "crypto-jcs-parity",
-      "domain": "crypto-parity",
-      "name": "RFC 8785 JCS Edge Vectors & TS/Python SHA-256 Parity",
+      "id": "storage-python-wal-vdbe-fts5",
+      "domain": "storage-sql",
+      "name": "Python SQLite WAL Migrations, Fail-Closed VDBE Authorizer & FTS5 Neutralization",
       "iteration": 1,
-      "expectedBoundary": "TS and Python 3 canonicalizers emit identical bytes and SHA-256 hashes for -0.0, 1e-7, 1e-6, UTF-16 sorting, and nested objects.",
-      "observedResult": "3/3 RFC 8785 edge vectors bit-identical across TS & Python (sha=eb725c46265a)",
-      "failClosed": false,
+      "expectedBoundary": "Applies versioned SQL migrations idempotently, blocks SQLite DROP/INSERT via VDBE authorizer, and neutralizes FTS5 operator injection.",
+      "observedResult": "idempotent=true, dropBlocked=true, insertBlocked=true, ftsSafe=true, hits=1",
+      "failClosed": true,
       "passed": true,
-      "durationMs": 41
+      "durationMs": 96
+    },
+    {
+      "id": "storage-sql-rule-s4",
+      "domain": "storage-sql",
+      "name": "Rule S4 Lexical SQL AST Guard Against Injection & Stacked Queries",
+      "iteration": 1,
+      "expectedBoundary": "Allow pure SELECT/WITH queries; block stacked queries (;), DDL/DML writes, and comment-obfuscated mutations.",
+      "observedResult": "safeSelect=true, sqlBlocked=4/4, pathTraversalBlocked=true",
+      "failClosed": true,
+      "passed": true,
+      "durationMs": 1
     },
     {
       "id": "genui-snippet-sanitization",
@@ -81,18 +92,18 @@
       "observedResult": "intRejected=true, loneSurrogateRejected=true",
       "failClosed": true,
       "passed": true,
-      "durationMs": 0
+      "durationMs": 1
     },
     {
-      "id": "byok-secret-scrubbing",
-      "domain": "sandbox-byok",
-      "name": "BYOK Credential Isolation & Error/Log Secret Redaction",
+      "id": "crypto-jcs-parity",
+      "domain": "crypto-parity",
+      "name": "RFC 8785 JCS Edge Vectors & TS/Python SHA-256 Parity",
       "iteration": 1,
-      "expectedBoundary": "Canary API keys and Bearer tokens injected into sandbox stdout, errors, or Python output are masked before leaving the handler.",
-      "observedResult": "All 4 canary tokens scrubbed from logs/errors",
-      "failClosed": true,
+      "expectedBoundary": "TS and Python 3 canonicalizers emit identical bytes and SHA-256 hashes for -0.0, 1e-7, 1e-6, UTF-16 sorting, and nested objects.",
+      "observedResult": "3/3 RFC 8785 edge vectors bit-identical across TS & Python (sha=eb725c46265a)",
+      "failClosed": false,
       "passed": true,
-      "durationMs": 14
+      "durationMs": 43
     },
     {
       "id": "abuse-replay-origin-auth",
@@ -103,18 +114,29 @@
       "observedResult": "first=200, replay=409, csrf=403, rbac=403, timingSafeEq=true",
       "failClosed": true,
       "passed": true,
-      "durationMs": 7
+      "durationMs": 6
     },
     {
-      "id": "storage-sql-rule-s4",
-      "domain": "storage-sql",
-      "name": "Rule S4 Lexical SQL AST Guard Against Injection & Stacked Queries",
+      "id": "sandbox-isolation-timeout",
+      "domain": "sandbox-byok",
+      "name": "VM Sandbox Escape Resistance, Timeout Budget & Oversize Cap",
       "iteration": 1,
-      "expectedBoundary": "Allow pure SELECT/WITH queries; block stacked queries (;), DDL/DML writes, and comment-obfuscated mutations.",
-      "observedResult": "safeSelect=true, sqlBlocked=4/4, pathTraversalBlocked=true",
+      "expectedBoundary": "process global unavailable in node:vm; infinite loops terminate cleanly; >64KB payloads rejected.",
+      "observedResult": "globals=undefined:undefined, loopTimedOut=true, oversizeBlocked=true",
       "failClosed": true,
       "passed": true,
-      "durationMs": 1
+      "durationMs": 2005
+    },
+    {
+      "id": "byok-circuit-breaker-abort",
+      "domain": "sandbox-byok",
+      "name": "Provider Circuit Breaker Recovery, Retry Budget & Request Cancellation",
+      "iteration": 1,
+      "expectedBoundary": "Consecutive 5xx trips breaker open (503 fast-fail), cools down into half-open, recovers to closed on 200 OK, and honors AbortSignal cancellation.",
+      "observedResult": "tripped=true, fastFailed=true, recovered=true, abortCancelled=true",
+      "failClosed": true,
+      "passed": true,
+      "durationMs": 58
     },
     {
       "id": "industry-deploy-jsonc-hono-cf",
@@ -128,15 +150,26 @@
       "durationMs": 13
     },
     {
-      "id": "sandbox-isolation-timeout",
-      "domain": "sandbox-byok",
-      "name": "VM Sandbox Escape Resistance, Timeout Budget & Oversize Cap",
+      "id": "abuse-encoded-ip-ssrf",
+      "domain": "abuse-ssrf",
+      "name": "Encoded Integer/Octal/IPv6-Multicast SSRF Bypass Blocking",
       "iteration": 1,
-      "expectedBoundary": "process global unavailable in node:vm; infinite loops terminate cleanly; >64KB payloads rejected.",
-      "observedResult": "globals=undefined:undefined, loopTimedOut=true, oversizeBlocked=true",
+      "expectedBoundary": "Reject integer IPv4 (2130706433), octal loopback (0177.0.0.1), IPv6 multicast (ff02::1), NAT64 (64:ff9b::), and control characters.",
+      "observedResult": "encodedBypassBlocked=5/5",
       "failClosed": true,
       "passed": true,
-      "durationMs": 2002
+      "durationMs": 9
+    },
+    {
+      "id": "byok-secret-scrubbing",
+      "domain": "sandbox-byok",
+      "name": "BYOK Credential Isolation & Error/Log Secret Redaction",
+      "iteration": 1,
+      "expectedBoundary": "Canary API keys and Bearer tokens injected into sandbox stdout, errors, or Python output are masked before leaving the handler.",
+      "observedResult": "All 4 canary tokens scrubbed from logs/errors",
+      "failClosed": true,
+      "passed": true,
+      "durationMs": 7
     },
     {
       "id": "abuse-ssrf-redirect-blocking",
@@ -147,7 +180,7 @@
       "observedResult": "direct=5/5, dnsRebindBlocked=true, redirectHopBlocked=true",
       "failClosed": true,
       "passed": true,
-      "durationMs": 72
+      "durationMs": 1
     },
     {
       "id": "storage-ledger-tamper",
@@ -158,7 +191,18 @@
       "observedResult": "clean=true, tamperDetected=true, failedAt=1",
       "failClosed": true,
       "passed": true,
-      "durationMs": 4
+      "durationMs": 5
+    },
+    {
+      "id": "crypto-unicode-normalization-parity",
+      "domain": "crypto-parity",
+      "name": "Unicode NFC vs NFD Non-Coercion & Exact Canonical Digest Separation",
+      "iteration": 1,
+      "expectedBoundary": "NFC (\"é\") and decomposed NFD (\"e\\u0301\") remain distinct without lossy normalization and compute identical hashes across TS & Python.",
+      "observedResult": "nfcNfdSeparation=true, pyParity=true",
+      "failClosed": false,
+      "passed": true,
+      "durationMs": 40
     },
     {
       "id": "crypto-ed25519-rotation-tamper",
@@ -169,7 +213,7 @@
       "observedResult": "preValid=true, oldKeyVerifiedPostRotation=true, rotDualValid=true, tamperedRejected=true",
       "failClosed": true,
       "passed": true,
-      "durationMs": 4
+      "durationMs": 3
     }
   ],
   "crossRuntimeExtras": {

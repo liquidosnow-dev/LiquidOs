@@ -1,6 +1,6 @@
 import React, { Component, createContext, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, limit, onSnapshot, query, where } from 'firebase/firestore';
 import {
   OperationType,
   auth,
@@ -208,7 +208,8 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         const projectsPath = `users/${user.uid}/projects`;
         const projectsQuery = query(
           collection(db, 'users', user.uid, 'projects'),
-          where('ownerId', '==', user.uid)
+          where('ownerId', '==', user.uid),
+          limit(50)
         );
         unsubProjects = onSnapshot(
           projectsQuery,

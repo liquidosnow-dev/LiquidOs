@@ -16,9 +16,13 @@ export interface LlamaProviderStatus {
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
 export function assertLocalLoopbackUrl(rawUrl: string): string {
+  const cleaned = rawUrl.trim();
+  if (/[\x00-\x1f\x7f]/.test(cleaned)) {
+    throw new Error('Local model endpoint contains disallowed control characters.');
+  }
   let parsed: URL;
   try {
-    parsed = new URL(rawUrl.trim());
+    parsed = new URL(cleaned);
   } catch {
     throw new Error('Invalid local model endpoint URL.');
   }
@@ -46,6 +50,73 @@ export function resolveLocalEndpoint(customBaseUrl?: string): string {
   return assertLocalLoopbackUrl(candidate);
 }
 
+export interface ProviderCircuitState {
+  state: 'closed' | 'open' | 'half_open';
+  consecutiveFailures: number;
+  openedAtMs: number | null;
+  cooldownMs: number;
+}
+
+const DEFAULT_COOLDOWN_MS = 15_000;
+const FAILURE_THRESHOLD = 3;
+
+const circuitBreakers: Record<LlamaProviderId, ProviderCircuitState> = {
+  openrouter: { state: 'closed', consecutiveFailures: 0, openedAtMs: null, cooldownMs: DEFAULT_COOLDOWN_MS },
+  huggingface: { state: 'closed', consecutiveFailures: 0, openedAtMs: null, cooldownMs: DEFAULT_COOLDOWN_MS },
+  ollama: { state: 'closed', consecutiveFailures: 0, openedAtMs: null, cooldownMs: DEFAULT_COOLDOWN_MS },
+};
+
+export function resetLlamaCircuitBreakers(): void {
+  for (const id of Object.keys(circuitBreakers) as LlamaProviderId[]) {
+    circuitBreakers[id] = {
+      state: 'closed',
+      consecutiveFailures: 0,
+      openedAtMs: null,
+      cooldownMs: DEFAULT_COOLDOWN_MS,
+    };
+  }
+}
+
+export function getLlamaCircuitBreakerState(nowMs = Date.now()): Record<LlamaProviderId, ProviderCircuitState> {
+  const snapshot = {} as Record<LlamaProviderId, ProviderCircuitState>;
+  for (const id of Object.keys(circuitBreakers) as LlamaProviderId[]) {
+    const entry = circuitBreakers[id];
+    if (entry.state === 'open' && entry.openedAtMs !== null && nowMs - entry.openedAtMs >= entry.cooldownMs) {
+      snapshot[id] = { ...entry, state: 'half_open' };
+    } else {
+      snapshot[id] = { ...entry };
+    }
+  }
+  return snapshot;
+}
+
+function canAttemptProvider(provider: LlamaProviderId, nowMs: number): { allowed: boolean; state: ProviderCircuitState['state'] } {
+  const entry = circuitBreakers[provider];
+  if (entry.state === 'open' && entry.openedAtMs !== null) {
+    if (nowMs - entry.openedAtMs >= entry.cooldownMs) {
+      entry.state = 'half_open';
+      return { allowed: true, state: 'half_open' };
+    }
+    return { allowed: false, state: 'open' };
+  }
+  return { allowed: true, state: entry.state };
+}
+
+function recordProviderSuccess(provider: LlamaProviderId): void {
+  circuitBreakers[provider].state = 'closed';
+  circuitBreakers[provider].consecutiveFailures = 0;
+  circuitBreakers[provider].openedAtMs = null;
+}
+
+function recordProviderFailure(provider: LlamaProviderId, nowMs: number): void {
+  const entry = circuitBreakers[provider];
+  entry.consecutiveFailures += 1;
+  if (entry.state === 'half_open' || entry.consecutiveFailures >= FAILURE_THRESHOLD) {
+    entry.state = 'open';
+    entry.openedAtMs = nowMs;
+  }
+}
+
 export async function getLlamaProvidersStatus(
   fetchFn: typeof fetch = fetch
 ): Promise<LlamaProviderStatus[]> {
@@ -61,6 +132,7 @@ export async function getLlamaProvidersStatus(
     localEndpoint = resolveLocalEndpoint();
     const tagsResp = await fetchFn(`${localEndpoint}/api/tags`, {
       method: 'GET',
+      redirect: 'error',
       signal: AbortSignal.timeout(1200),
     }).catch(() => null);
 
@@ -78,6 +150,7 @@ export async function getLlamaProvidersStatus(
     } else {
       const lmResp = await fetchFn(`${localEndpoint}/v1/models`, {
         method: 'GET',
+        redirect: 'error',
         signal: AbortSignal.timeout(1200),
       }).catch(() => null);
       if (lmResp && lmResp.ok) {
@@ -137,14 +210,17 @@ export interface LlamaChatRequest {
   temperature?: number;
   maxTokens?: number;
   localBaseUrl?: string;
+  maxRetries?: number;
+  signal?: AbortSignal;
+  nowMs?: number;
 }
 
 export async function runLlamaProviderChat(
   params: LlamaChatRequest,
   fetchFn: typeof fetch = fetch
 ): Promise<
-  | { ok: true; provider: LlamaProviderId; model: string; text: string }
-  | { ok: false; statusCode: number; error: string }
+  | { ok: true; provider: LlamaProviderId; model: string; text: string; attempts: number }
+  | { ok: false; statusCode: number; error: string; circuitState?: ProviderCircuitState['state'] }
 > {
   if (!Array.isArray(params.messages) || params.messages.length === 0) {
     return { ok: false, statusCode: 400, error: 'At least one chat message is required.' };
@@ -162,6 +238,29 @@ export async function runLlamaProviderChat(
     return { ok: false, statusCode: 400, error: 'Chat messages cannot be empty.' };
   }
 
+  if (params.provider !== 'openrouter' && params.provider !== 'huggingface' && params.provider !== 'ollama') {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: `Unsupported Llama provider: ${String(params.provider)}`,
+    };
+  }
+
+  const nowMs = typeof params.nowMs === 'number' ? params.nowMs : Date.now();
+  const cb = canAttemptProvider(params.provider, nowMs);
+  if (!cb.allowed) {
+    return {
+      ok: false,
+      statusCode: 503,
+      circuitState: cb.state,
+      error: `Provider ${params.provider} circuit breaker is open; wait for cooldown recovery.`,
+    };
+  }
+
+  if (params.signal?.aborted) {
+    return { ok: false, statusCode: 499, error: 'Inference request was cancelled before dispatch.' };
+  }
+
   const temperature =
     typeof params.temperature === 'number'
       ? Math.max(0, Math.min(2, params.temperature))
@@ -170,6 +269,7 @@ export async function runLlamaProviderChat(
     typeof params.maxTokens === 'number'
       ? Math.max(64, Math.min(4096, Math.round(params.maxTokens)))
       : 1024;
+  const retryBudget = Math.max(0, Math.min(1, Math.round(params.maxRetries ?? 1)));
 
   let endpoint = '';
   let model = '';
@@ -202,7 +302,7 @@ export async function runLlamaProviderChat(
     endpoint = 'https://router.huggingface.co/v1/chat/completions';
     model = params.model?.trim() || 'meta-llama/Llama-3.1-8B-Instruct';
     headers['Authorization'] = `Bearer ${apiKey}`;
-  } else if (params.provider === 'ollama') {
+  } else {
     try {
       const base = resolveLocalEndpoint(params.localBaseUrl);
       endpoint = `${base}/v1/chat/completions`;
@@ -214,71 +314,108 @@ export async function runLlamaProviderChat(
       };
     }
     model = params.model?.trim() || 'llama3.2:latest';
-  } else {
-    return {
-      ok: false,
-      statusCode: 400,
-      error: `Unsupported Llama provider: ${String(params.provider)}`,
-    };
   }
 
-  try {
-    const resp = await fetchFn(endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        model,
-        messages: sanitizedMessages,
-        temperature,
-        max_tokens: maxTokens,
-        stream: false,
-      }),
-      signal: AbortSignal.timeout(25_000),
-    });
+  let lastFailure: { ok: false; statusCode: number; error: string } = {
+    ok: false,
+    statusCode: 504,
+    error: `Failed to reach ${params.provider} inference endpoint.`,
+  };
 
-    if (resp.status === 401 || resp.status === 403) {
-      return {
-        ok: false,
-        statusCode: resp.status,
-        error: `Provider ${params.provider} rejected server credentials (HTTP ${resp.status}).`,
-      };
+  for (let attempt = 1; attempt <= retryBudget + 1; attempt++) {
+    if (params.signal?.aborted) {
+      return { ok: false, statusCode: 499, error: 'Inference request was cancelled.' };
     }
 
-    if (!resp.ok) {
-      const text = redactSecrets(await resp.text().catch(() => ''));
-      return {
-        ok: false,
-        statusCode: 502,
-        error: `Provider ${params.provider} returned HTTP ${resp.status}${text ? `: ${text.slice(0, 140)}` : ''}`,
-      };
-    }
+    const timeoutSignal = AbortSignal.timeout(25_000);
+    const signal = params.signal ? AbortSignal.any([params.signal, timeoutSignal]) : timeoutSignal;
 
-    const json = (await resp.json()) as {
-      model?: string;
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const reply = json.choices?.[0]?.message?.content || '';
-    if (!reply.trim()) {
-      return {
-        ok: false,
-        statusCode: 502,
-        error: `Provider ${params.provider} returned an empty completion.`,
-      };
-    }
+    try {
+      const resp = await fetchFn(endpoint, {
+        method: 'POST',
+        headers,
+        redirect: 'error',
+        body: JSON.stringify({
+          model,
+          messages: sanitizedMessages,
+          temperature,
+          max_tokens: maxTokens,
+          stream: false,
+        }),
+        signal,
+      });
 
-    return {
-      ok: true,
-      provider: params.provider,
-      model: json.model || model,
-      text: reply,
-    };
-  } catch (err: any) {
-    return {
-      ok: false,
-      statusCode: 504,
-      error: redactSecrets(
-        err?.message || `Failed to reach ${params.provider} inference endpoint.`
-      ),
-    };
+      if (resp.status === 401 || resp.status === 403) {
+        recordProviderFailure(params.provider, nowMs);
+        return {
+          ok: false,
+          statusCode: resp.status,
+          error: `Provider ${params.provider} rejected server credentials (HTTP ${resp.status}).`,
+        };
+      }
+
+      if (resp.status === 429 || resp.status >= 500) {
+        const text = redactSecrets(await resp.text().catch(() => ''));
+        lastFailure = {
+          ok: false,
+          statusCode: resp.status === 429 ? 429 : 502,
+          error: `Provider ${params.provider} returned HTTP ${resp.status}${text ? `: ${text.slice(0, 140)}` : ''}`,
+        };
+        if (resp.status !== 429 && attempt <= retryBudget) {
+          continue;
+        }
+        recordProviderFailure(params.provider, nowMs);
+        return lastFailure;
+      }
+
+      if (!resp.ok) {
+        const text = redactSecrets(await resp.text().catch(() => ''));
+        return {
+          ok: false,
+          statusCode: 502,
+          error: `Provider ${params.provider} returned HTTP ${resp.status}${text ? `: ${text.slice(0, 140)}` : ''}`,
+        };
+      }
+
+      const json = (await resp.json()) as {
+        model?: string;
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      const reply = json.choices?.[0]?.message?.content || '';
+      if (!reply.trim()) {
+        recordProviderFailure(params.provider, nowMs);
+        return {
+          ok: false,
+          statusCode: 502,
+          error: `Provider ${params.provider} returned an empty completion.`,
+        };
+      }
+
+      recordProviderSuccess(params.provider);
+      return {
+        ok: true,
+        provider: params.provider,
+        model: json.model || model,
+        text: reply,
+        attempts: attempt,
+      };
+    } catch (err: any) {
+      if (params.signal?.aborted) {
+        return { ok: false, statusCode: 499, error: 'Inference request was cancelled.' };
+      }
+      lastFailure = {
+        ok: false,
+        statusCode: 504,
+        error: redactSecrets(
+          err?.message || `Failed to reach ${params.provider} inference endpoint.`
+        ),
+      };
+      if (attempt <= retryBudget) {
+        continue;
+      }
+    }
   }
+
+  recordProviderFailure(params.provider, nowMs);
+  return lastFailure;
 }

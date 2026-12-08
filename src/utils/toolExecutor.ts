@@ -1,4 +1,4 @@
-import { ProjectFile } from '../types';
+import type { ProjectFile } from '../types/index.ts';
 
 /**
  * Extracts code blocks from markdown assistant responses
@@ -359,7 +359,7 @@ export const CONSOLE_BRIDGE_SCRIPT = `
   }
 
   window.addEventListener('message', function(event) {
-    if (!event || !event.data) return;
+    if (!event || !event.data || event.source !== window.parent) return;
     if (event.data.type === 'SANDBOX_SET_INSPECT') {
       inspectEnabled = Boolean(event.data.enabled);
       ensureInspectStyle();

@@ -1,11 +1,11 @@
-import { ProjectFile } from '../types';
+import type { ProjectFile } from '../types/index.ts';
 import {
   CONSOLE_BRIDGE_SCRIPT,
-  PreviewRuntimeKind,
+  type PreviewRuntimeKind,
   bundlePreviewHtml,
   detectPreviewRuntime,
   resolveSnippetTargetPath,
-} from './toolExecutor';
+} from './toolExecutor.ts';
 
 export type ConsoleLogLevel = 'log' | 'info' | 'warn' | 'error' | 'debug';
 export type ConsoleFilterLevel = 'all' | 'log' | 'warn' | 'error';

@@ -83,6 +83,7 @@ import type {
 } from './src/utils/playStoreAudit.ts';
 import {
   CONTROL_PLANE_AUTH_MATRIX,
+  checkSameOriginRequest,
   createAuthoritativeControlPlaneEngine,
   verifyEd25519Receipt,
   verifyReceiptWithKeyring,
@@ -111,6 +112,43 @@ import {
 const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
+function assertSameOriginMutation(req: Request, res: Response): boolean {
+  const check = checkSameOriginRequest({
+    origin: typeof req.headers.origin === 'string' ? req.headers.origin : null,
+    referer: typeof req.headers.referer === 'string' ? req.headers.referer : null,
+    host: typeof req.headers.host === 'string' ? req.headers.host : null,
+    forwardedHost: typeof req.headers['x-forwarded-host'] === 'string' ? req.headers['x-forwarded-host'] : null,
+  });
+  if (!check.allowed) {
+    res.status(403).json({
+      ok: false,
+      success: false,
+      code: 'ERR_ORIGIN_MISMATCH',
+      error: check.reason || 'Cross-origin mutating request rejected.',
+    });
+    return false;
+  }
+  return true;
+}
+
+function assertDevWorkspaceWritable(res: Response, actionLabel: string): boolean {
+  if (process.env.NODE_ENV === 'production') {
+    res.status(403).json({
+      ok: false,
+      success: false,
+      code: 'ERR_PRODUCTION_READONLY',
+      error: `${actionLabel} is disabled in production mode (fail-closed workspace protection).`,
+    });
+    return false;
+  }
+  return true;
+}
+
+function isValidConnectorOwnerUid(uid: unknown): boolean {
+  if (uid === undefined || uid === null || uid === '') return true;
+  return typeof uid === 'string' && /^[a-zA-Z0-9_\-]{1,128}$/.test(uid);
+}
+
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
@@ -131,6 +169,7 @@ function getAiClient() {
 // 1. Tool execution endpoint (Isolated node:vm JS sandbox, Python 3 subprocess & Math)
 // Shared implementation with TanStack Start server functions (src/server/toolFunctions.ts)
 app.post('/api/tools/execute', async (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const { code, language = 'javascript' } = (req.body || {}) as {
     code?: unknown;
     language?: unknown;
@@ -158,6 +197,7 @@ app.post('/api/tools/execute', async (req: Request, res: Response) => {
 
 // 2. Web Fetch Tool Endpoint (with SSRF + redirect-hop protection)
 app.post('/api/tools/fetch', async (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const { url } = (req.body || {}) as { url?: unknown };
   if (!url || typeof url !== 'string') {
     return res.status(400).json({ success: false, error: 'URL is required' });
@@ -168,6 +208,7 @@ app.post('/api/tools/fetch', async (req: Request, res: Response) => {
 
 // 3. AI Chat Endpoint with Gemini models and tool-calling
 app.post('/api/ai/chat', async (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const {
     messages,
     model = 'gemini-3.8-flash',
@@ -175,10 +216,14 @@ app.post('/api/ai/chat', async (req: Request, res: Response) => {
     persona,
     toolsEnabled = true,
     vectorContext = [],
-  } = req.body;
+  } = req.body || {};
+
+  if (!Array.isArray(messages) || messages.length === 0) {
+    return res.status(400).json({ success: false, error: 'messages array with at least one message is required.' });
+  }
 
   const ai = getAiClient();
-  const lastUserMsg = messages[messages.length - 1]?.content || '';
+  const lastUserMsg = String(messages[messages.length - 1]?.content || '');
   const groundedBlock =
     Array.isArray(vectorContext) && vectorContext.length > 0
       ? `\nLive Captured Preview Snapshot Context (Sovereign Vector Vault):\n${vectorContext
@@ -238,7 +283,7 @@ app.post('/api/ai/chat', async (req: Request, res: Response) => {
         groundingMetadata: response.candidates?.[0]?.groundingMetadata || null,
       });
     } catch (err: any) {
-      console.warn('Gemini API call failed, falling back to local synthesis engine:', err.message);
+      console.warn('Gemini API call failed, falling back to local synthesis engine:', redactSecrets(err?.message));
       // Fallback to local intelligent response generator
     }
   }
@@ -354,10 +399,11 @@ You can preview the live app in the right pane or edit any source file.`;
 
 // 5. Audio Transcription endpoint
 app.post('/api/ai/transcribe', async (req: Request, res: Response) => {
-  const { audioBase64 } = req.body;
+  if (!assertSameOriginMutation(req, res)) return;
+  const { audioBase64 } = req.body || {};
   const ai = getAiClient();
 
-  if (ai && audioBase64) {
+  if (ai && typeof audioBase64 === 'string' && audioBase64.length > 0) {
     try {
       const response = await ai.models.generateContent({
         model: 'gemini-3.5-transcribe',
@@ -379,7 +425,7 @@ app.post('/api/ai/transcribe', async (req: Request, res: Response) => {
         transcription: response.text || 'Build a modern responsive dashboard with dark mode.',
       });
     } catch (err: any) {
-      console.warn('Transcription failed:', err.message);
+      console.warn('Transcription failed:', redactSecrets(err?.message));
     }
   }
 
@@ -439,27 +485,30 @@ app.get('/api/architecture/spec', (req: Request, res: Response) => {
 
 // Evaluate Ingress Entry Point
 app.post('/api/pipeline/ingress', (req: Request, res: Response) => {
-  const { entryPointId = 1, isUserInitiated = false, hasActiveSession = false } = req.body;
+  if (!assertSameOriginMutation(req, res)) return;
+  const { entryPointId = 1, isUserInitiated = false, hasActiveSession = false } = req.body || {};
   const result = evaluateIngressShield(Number(entryPointId), Boolean(isUserInitiated), Boolean(hasActiveSession));
   res.json({ success: true, result });
 });
 
 // Single-Width Authorization Gate
 app.post('/api/pipeline/gate', (req: Request, res: Response) => {
-  const { query = 'SELECT * FROM mercury_vault_wal', userKey } = req.body;
+  if (!assertSameOriginMutation(req, res)) return;
+  const { query = 'SELECT * FROM mercury_vault_wal', userKey } = req.body || {};
   const signature = executeSingleWidthGate(query, userKey);
   res.json({ success: true, signature });
 });
 
 // Pi Pipeline Barriers Check & Route
 app.post('/api/pipeline/barriers', (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const {
     queryAst = 'SELECT * FROM mercury_wal',
     scanRows = 1200,
     packetBytes = 940,
     cosineLatencyMs = 1.4,
     signature,
-  } = req.body;
+  } = req.body || {};
 
   const evaluation = checkPipelineBarriers(queryAst, Number(scanRows), Number(packetBytes), Number(cosineLatencyMs), signature);
   res.json({ success: true, evaluation });
@@ -467,6 +516,7 @@ app.post('/api/pipeline/barriers', (req: Request, res: Response) => {
 
 // Wayopen MANIFEST.json v1.1 Claim Ledger
 app.post('/api/manifest/claim', (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const {
     artifactIdentifier = 'liquid-mercury-vault-v4.2',
     claimant = 'User-Initiated Client',
@@ -475,7 +525,7 @@ app.post('/api/manifest/claim', (req: Request, res: Response) => {
     evidenceLocation = 'enclave://liquid/evidence/claim.dat',
     reviewer = 'SecurityEnclaveAuditor',
     limitations = 'Peak RAM ~2.8GB',
-  } = req.body;
+  } = req.body || {};
 
   const manifest = createWayopenManifestV11({
     artifactIdentifier,
@@ -492,14 +542,16 @@ app.post('/api/manifest/claim', (req: Request, res: Response) => {
 
 // Five-Stage Lifecycle Transition
 app.post('/api/handoff/advance', (req: Request, res: Response) => {
-  const { currentStage = 'PREPARED', signatureValid = true, readVerifiedByTarget = true } = req.body;
+  if (!assertSameOriginMutation(req, res)) return;
+  const { currentStage = 'PREPARED', signatureValid = true, readVerifiedByTarget = true } = req.body || {};
   const transition = advanceHandoffStage(currentStage, Boolean(signatureValid), Boolean(readVerifiedByTarget));
   res.json({ success: true, transition });
 });
 
 // Targeted Fault Recovery (ROLLBACK_TO_SOURCE)
 app.post('/api/handoff/rollback', (req: Request, res: Response) => {
-  const { stagingFiles = ['staging/claim_01.tmp'], primaryTables = ['mercury_wal', 'duckdb_olap', 'lancedb_hnsw'] } = req.body;
+  if (!assertSameOriginMutation(req, res)) return;
+  const { stagingFiles = ['staging/claim_01.tmp'], primaryTables = ['mercury_wal', 'duckdb_olap', 'lancedb_hnsw'] } = req.body || {};
   const result = executeRollbackToSource(stagingFiles, primaryTables);
   res.json({ success: true, result });
 });
@@ -1146,7 +1198,9 @@ app.get('/api/tests/vitest/file', (req: Request, res: Response) => {
 });
 
 app.post('/api/tests/vitest/save', (req: Request, res: Response) => {
-  const { path: filePath, content } = req.body as { path?: string; content?: string };
+  if (!assertSameOriginMutation(req, res)) return;
+  if (!assertDevWorkspaceWritable(res, 'Writing Vitest files to disk')) return;
+  const { path: filePath, content } = (req.body || {}) as { path?: string; content?: string };
   if (typeof content !== 'string') {
     return res.status(400).json({ error: 'content string is required' });
   }
@@ -1163,6 +1217,8 @@ app.post('/api/tests/vitest/save', (req: Request, res: Response) => {
 });
 
 app.post('/api/tests/vitest/run-stream', (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
+  if (!assertDevWorkspaceWritable(res, 'Executing Vitest subprocess stream')) return;
   const {
     testFile,
     testNamePattern,
@@ -1341,7 +1397,7 @@ app.post('/api/tests/vitest/run-stream', (req: Request, res: Response) => {
       suites,
       tests,
       coverage,
-      stderrTail: stderrBuffer ? stderrBuffer.slice(-600) : '',
+      stderrTail: stderrBuffer ? redactSecrets(stderrBuffer.slice(-600)) : '',
     });
 
     if (!res.writableEnded) {
@@ -1402,6 +1458,22 @@ app.get('/api/tests/vitest/watch', (req: Request, res: Response) => {
   });
 });
 
+function sanitizeArchiveRelativePath(rawPath: string): string {
+  if (!rawPath || typeof rawPath !== 'string' || rawPath.includes('\0') || rawPath.includes('\\')) {
+    return '';
+  }
+  const stripped = rawPath.replace(/^\/+/, '');
+  const normalized = path.posix.normalize(stripped);
+  if (!normalized || normalized === '.' || normalized === '..' || normalized.startsWith('../') || normalized.startsWith('/')) {
+    return '';
+  }
+  const segments = normalized.split('/').filter(Boolean);
+  if (segments.length === 0 || segments.some((seg) => seg === '.' || seg === '..')) {
+    return '';
+  }
+  return segments.join('/');
+}
+
 // Pure TypeScript POSIX USTAR .tar.gz archive builder
 function buildTarGzBuffer(entries: { path: string; content: string | Buffer }[]): Buffer {
   const blocks: Buffer[] = [];
@@ -1413,7 +1485,7 @@ function buildTarGzBuffer(entries: { path: string; content: string | Buffer }[])
   };
 
   for (const entry of entries) {
-    const cleanRel = entry.path.replace(/^\/+/, '').replace(/\.\.\//g, '');
+    const cleanRel = sanitizeArchiveRelativePath(entry.path);
     if (!cleanRel) continue;
 
     let name = cleanRel;
@@ -1530,6 +1602,7 @@ function collectFullStackDiskFiles(): { path: string; content: string }[] {
 
 // Export genuine POSIX .tar.gz workspace or full-stack archive
 app.post('/api/workspace/export-tar', (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   try {
     const scope = req.body?.scope === 'fullstack' ? 'fullstack' : 'workspace';
     const rawName = typeof req.body?.archiveName === 'string' && req.body.archiveName.trim()
@@ -1552,10 +1625,11 @@ app.post('/api/workspace/export-tar', (req: Request, res: Response) => {
 
       entries = baseFiles
         .filter((f: any) => typeof f?.path === 'string' && typeof f?.content === 'string')
-        .map((f: any) => ({
-          path: `webapp/${f.path.replace(/^\/+/, '')}`,
-          content: f.content,
-        }));
+        .map((f: any): { path: string; content: string } | null => {
+          const safePath = sanitizeArchiveRelativePath(f.path);
+          return safePath ? { path: `webapp/${safePath}`, content: f.content } : null;
+        })
+        .filter((entry: { path: string; content: string } | null): entry is { path: string; content: string } => entry !== null);
 
       const skillPath = path.resolve(process.cwd(), 'Skill/prompt.md');
       if (fs.existsSync(skillPath) && !entries.some((e) => e.path.endsWith('Skill/prompt.md'))) {
@@ -1572,7 +1646,7 @@ app.post('/api/workspace/export-tar', (req: Request, res: Response) => {
     res.setHeader('Content-Length', String(tarGz.length));
     return res.send(tarGz);
   } catch (err: any) {
-    return res.status(500).json({ error: err?.message || 'Failed to build .tar.gz archive' });
+    return res.status(500).json({ error: redactSecrets(err?.message || 'Failed to build .tar.gz archive') });
   }
 });
 
@@ -1580,7 +1654,7 @@ app.post('/api/workspace/export-tar', (req: Request, res: Response) => {
 app.get('/api/workspace/coalition-module/:moduleId', (req: Request, res: Response) => {
   const rawModuleId = req.params.moduleId;
   const moduleId = Array.isArray(rawModuleId) ? rawModuleId[0] : rawModuleId;
-  const rootDir = process.cwd();
+  const rootDir = path.resolve(process.cwd());
 
   const readFileEntry = (relPath: string): {
     path: string;
@@ -1591,6 +1665,9 @@ app.get('/api/workspace/coalition-module/:moduleId', (req: Request, res: Respons
     content: string;
   } | null => {
     const abs = path.resolve(rootDir, relPath);
+    if (!abs.startsWith(rootDir + path.sep)) {
+      return null;
+    }
     if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
       const content = fs.readFileSync(abs, 'utf8');
       return {
@@ -1718,19 +1795,26 @@ let substrateLedger: SubstrateLedgerEntry[] = appendSubstrateLedger(
 
 // Rule S4 Lexical AST SQL Guard + Constant-Time Token Verification Endpoint
 app.post('/api/substrate/sql-guard', (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const { sql, clientToken, expectedToken } = req.body || {};
   const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
   const headerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
 
+  const configuredLocalToken = process.env.SUBSTRATE_LOCAL_TOKEN?.trim() || '';
   const effectiveClientToken = typeof clientToken === 'string' ? clientToken : headerToken;
   const effectiveExpectedToken =
     typeof expectedToken === 'string' && expectedToken.length > 0
       ? expectedToken
-      : headerToken !== null
-      ? 'los_127_0_0_1_17373_bearer'
-      : '';
+      : configuredLocalToken;
 
   let tokenVerified: boolean | null = null;
+  if (headerToken !== null && effectiveExpectedToken.length === 0) {
+    return res.status(401).json({
+      allowed: false,
+      tokenVerified: false,
+      reason: 'AUTH_FAULT: Bearer token supplied but SUBSTRATE_LOCAL_TOKEN is not configured.',
+    });
+  }
   if (effectiveExpectedToken.length > 0) {
     // Use Node's crypto.timingSafeEqual when both lengths match
     const clientStr = effectiveClientToken ?? '';
@@ -1763,6 +1847,7 @@ app.post('/api/substrate/sql-guard', (req: Request, res: Response) => {
 
 // Master 22-Tool MCP Dispatcher & Signal Console State Machine Endpoint
 app.post('/api/substrate/mcp/dispatch', (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const { toolName, params, clientToken, expectedToken } = req.body || {};
   const result = dispatchSubstrateToolLocal(
     typeof toolName === 'string' ? toolName : '',
@@ -1920,6 +2005,7 @@ app.get('/api/audit/playstore', (_req: Request, res: Response) => {
 });
 
 app.post('/api/audit/playstore/run', (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const patch = req.body?.config as Partial<PlayStoreReleaseConfig> | undefined;
   if (patch && typeof patch === 'object') {
     activePlayStoreConfig = { ...activePlayStoreConfig, ...patch };
@@ -1950,6 +2036,8 @@ app.post('/api/audit/playstore/run', (req: Request, res: Response) => {
 });
 
 app.post('/api/audit/playstore/assetlinks', (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
+  if (!assertDevWorkspaceWritable(res, 'Writing public/.well-known/assetlinks.json')) return;
   const { packageId, sha256CertFingerprint, configPatch } = (req.body || {}) as {
     packageId?: string;
     sha256CertFingerprint?: string;
@@ -2038,7 +2126,9 @@ function enforceControlPlaneHttpAuth(
     path: routePath,
     bearerToken: extractBearerOrCookieToken(req),
     origin: typeof req.headers.origin === 'string' ? req.headers.origin : null,
+    referer: typeof req.headers.referer === 'string' ? req.headers.referer : null,
     host: typeof req.headers.host === 'string' ? req.headers.host : null,
+    forwardedHost: typeof req.headers['x-forwarded-host'] === 'string' ? req.headers['x-forwarded-host'] : null,
     requestedWorkspaceId:
       opts?.requestedWorkspaceId ||
       (typeof req.headers['x-workspace-id'] === 'string' ? req.headers['x-workspace-id'] : null) ||
@@ -2074,7 +2164,9 @@ app.post('/api/control-plane/session', (req: Request, res: Response) => {
     method: 'POST',
     path: '/api/control-plane/session',
     origin: typeof req.headers.origin === 'string' ? req.headers.origin : null,
+    referer: typeof req.headers.referer === 'string' ? req.headers.referer : null,
     host: typeof req.headers.host === 'string' ? req.headers.host : null,
+    forwardedHost: typeof req.headers['x-forwarded-host'] === 'string' ? req.headers['x-forwarded-host'] : null,
   });
   if (!authCheck.allowed) {
     return res.status(authCheck.status).json({
@@ -2326,6 +2418,7 @@ app.get('/api/os/state', (_req: Request, res: Response) => {
 });
 
 app.post('/api/os/db/query', (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const sql = typeof req.body?.sql === 'string' ? req.body.sql : '';
   if (!sql.trim()) {
     return res.status(400).json({ allowed: false, error: 'SQL query string is required.' });
@@ -2789,7 +2882,8 @@ app.get('/api/origin-nexus/state', async (_req: Request, res: Response) => {
   });
 });
 
-app.post('/api/origin-nexus/discover', async (_req: Request, res: Response) => {
+app.post('/api/origin-nexus/discover', async (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const cfg = await getValidatedJiraConfig();
   let myselfCheck: { ok: boolean; accountId?: string; displayName?: string; status?: number } | null = null;
 
@@ -2840,6 +2934,7 @@ app.get('/api/origin-nexus/jira/readback', async (_req: Request, res: Response) 
 });
 
 app.post('/api/origin-nexus/jira/establish', async (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const { founderAuthorized } = (req.body || {}) as { founderAuthorized?: unknown };
   if (founderAuthorized !== true) {
     return res.status(403).json({
@@ -2905,7 +3000,7 @@ app.post('/api/origin-nexus/jira/establish', async (req: Request, res: Response)
     });
 
     if (!createRes.ok) {
-      const errText = await createRes.text().catch(() => '');
+      const errText = redactSecrets(await createRes.text().catch(() => ''));
       return res.status(createRes.status).json({
         success: false,
         evidenceState: 'PROPOSED',
@@ -2926,12 +3021,13 @@ app.post('/api/origin-nexus/jira/establish', async (req: Request, res: Response)
     return res.status(502).json({
       success: false,
       evidenceState: 'PROPOSED',
-      error: err?.message || 'Unexpected error communicating with Jira Cloud REST API.',
+      error: redactSecrets(err?.message || 'Unexpected error communicating with Jira Cloud REST API.'),
     });
   }
 });
 
 app.post('/api/origin-nexus/work-items', (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const { title, workstream, type, priority, commitOrPrRef, securityGateRequired, assignee } =
     (req.body || {}) as Record<string, unknown>;
 
@@ -2978,6 +3074,7 @@ app.post('/api/origin-nexus/work-items', (req: Request, res: Response) => {
 });
 
 app.post('/api/origin-nexus/work-items/:id/move', (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const { id } = req.params;
   const { column } = (req.body || {}) as { column?: unknown };
   const validColumns: KanbanColumnId[] = [
@@ -3016,6 +3113,7 @@ app.post('/api/origin-nexus/work-items/:id/move', (req: Request, res: Response) 
 
 // Seeded Chaos & Industry Deployment Benchmark Endpoint
 app.post('/api/benchmarks/industry', async (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   try {
     const body = (req.body || {}) as {
       seed?: unknown;
@@ -3033,7 +3131,7 @@ app.post('/api/benchmarks/industry', async (req: Request, res: Response) => {
   } catch (err: any) {
     return res.status(500).json({
       success: false,
-      error: err?.message || 'Benchmark execution failed',
+      error: redactSecrets(err?.message || 'Benchmark execution failed'),
     });
   }
 });
@@ -3048,6 +3146,9 @@ function extractBearerToken(req: Request): string | undefined {
 }
 
 app.get('/api/connectors/status', (req: Request, res: Response) => {
+  if (!isValidConnectorOwnerUid(req.query.ownerUid)) {
+    return res.status(400).json({ ok: false, error: 'Malformed ownerUid format.' });
+  }
   const ownerUid = typeof req.query.ownerUid === 'string' ? req.query.ownerUid : 'anonymous_local';
   return res.json({
     ok: true,
@@ -3056,11 +3157,15 @@ app.get('/api/connectors/status', (req: Request, res: Response) => {
 });
 
 app.post('/api/connectors/connect', (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const body = (req.body || {}) as {
     ownerUid?: string;
     connectorId?: unknown;
     label?: string;
   };
+  if (!isValidConnectorOwnerUid(body.ownerUid)) {
+    return res.status(400).json({ ok: false, error: 'Malformed ownerUid format.' });
+  }
   if (!isValidConnectorId(body.connectorId)) {
     return res.status(400).json({ ok: false, error: 'Unsupported connectorId.' });
   }
@@ -3089,7 +3194,11 @@ app.post('/api/connectors/connect', (req: Request, res: Response) => {
 });
 
 app.post('/api/connectors/disconnect', (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const body = (req.body || {}) as { ownerUid?: string; connectorId?: unknown };
+  if (!isValidConnectorOwnerUid(body.ownerUid)) {
+    return res.status(400).json({ ok: false, error: 'Malformed ownerUid format.' });
+  }
   if (!isValidConnectorId(body.connectorId)) {
     return res.status(400).json({ ok: false, error: 'Unsupported connectorId.' });
   }
@@ -3101,7 +3210,11 @@ app.post('/api/connectors/disconnect', (req: Request, res: Response) => {
 });
 
 app.post('/api/connectors/google-drive/files', async (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const body = (req.body || {}) as { ownerUid?: string; query?: string; pageSize?: number };
+  if (!isValidConnectorOwnerUid(body.ownerUid)) {
+    return res.status(400).json({ ok: false, error: 'Malformed ownerUid format.' });
+  }
   const result = await fetchGoogleDriveFiles({
     ownerUid: body.ownerUid,
     accessTokenOverride: extractBearerToken(req),
@@ -3115,7 +3228,11 @@ app.post('/api/connectors/google-drive/files', async (req: Request, res: Respons
 });
 
 app.post('/api/connectors/search-console/sites', async (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const body = (req.body || {}) as { ownerUid?: string };
+  if (!isValidConnectorOwnerUid(body.ownerUid)) {
+    return res.status(400).json({ ok: false, error: 'Malformed ownerUid format.' });
+  }
   const result = await fetchSearchConsoleSites({
     ownerUid: body.ownerUid,
     accessTokenOverride: extractBearerToken(req),
@@ -3127,6 +3244,7 @@ app.post('/api/connectors/search-console/sites', async (req: Request, res: Respo
 });
 
 app.post('/api/connectors/search-console/query', async (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const body = (req.body || {}) as {
     ownerUid?: string;
     siteUrl?: string;
@@ -3134,6 +3252,9 @@ app.post('/api/connectors/search-console/query', async (req: Request, res: Respo
     endDate?: string;
     rowLimit?: number;
   };
+  if (!isValidConnectorOwnerUid(body.ownerUid)) {
+    return res.status(400).json({ ok: false, error: 'Malformed ownerUid format.' });
+  }
   const result = await querySearchConsoleAnalytics({
     ownerUid: body.ownerUid,
     accessTokenOverride: extractBearerToken(req),
@@ -3149,7 +3270,11 @@ app.post('/api/connectors/search-console/query', async (req: Request, res: Respo
 });
 
 app.post('/api/connectors/perplexity/search', async (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const body = (req.body || {}) as { ownerUid?: string; query?: string; model?: string };
+  if (!isValidConnectorOwnerUid(body.ownerUid)) {
+    return res.status(400).json({ ok: false, error: 'Malformed ownerUid format.' });
+  }
   const result = await queryPerplexitySonar({
     ownerUid: body.ownerUid,
     query: String(body.query || ''),
@@ -3168,6 +3293,13 @@ app.get('/api/providers/llama/status', async (_req: Request, res: Response) => {
 });
 
 app.post('/api/providers/llama/chat', async (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
+  const controller = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      controller.abort();
+    }
+  });
   const body = (req.body || {}) as {
     provider?: LlamaProviderId;
     model?: string;
@@ -3183,6 +3315,7 @@ app.post('/api/providers/llama/chat', async (req: Request, res: Response) => {
     temperature: body.temperature,
     maxTokens: body.maxTokens,
     localBaseUrl: body.localBaseUrl,
+    signal: controller.signal,
   });
   if (!outcome.ok) {
     return res.status(outcome.statusCode).json(outcome);
@@ -3219,6 +3352,8 @@ app.get('/api/training/state', (_req: Request, res: Response) => {
 });
 
 app.post('/api/training/state', (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
+  let tmpPath = '';
   try {
     const bundle = req.body?.bundle;
     if (!bundle || typeof bundle !== 'object') {
@@ -3229,14 +3364,22 @@ app.post('/api/training/state', (req: Request, res: Response) => {
       return res.status(413).json({ ok: false, error: 'Training bundle exceeds 2 MB snapshot limit.' });
     }
     fs.mkdirSync(path.dirname(TRAINING_STATE_FILE), { recursive: true });
-    const tmpPath = `${TRAINING_STATE_FILE}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmpPath, serialized, 'utf8');
+    tmpPath = `${TRAINING_STATE_FILE}.${process.pid}.${Date.now()}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(tmpPath, serialized, { encoding: 'utf8', mode: 0o600 });
     fs.renameSync(tmpPath, TRAINING_STATE_FILE);
+    tmpPath = '';
     return res.json({ ok: true, savedAt: Date.now(), bytes: Buffer.byteLength(serialized, 'utf8') });
   } catch (err: any) {
+    if (tmpPath) {
+      try {
+        if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+      } catch {
+        // ignore temp cleanup failure
+      }
+    }
     return res.status(500).json({
       ok: false,
-      error: err?.message || 'Unable to persist training snapshot.',
+      error: redactSecrets(err?.message || 'Unable to persist training snapshot.'),
     });
   }
 });
@@ -3319,12 +3462,22 @@ if (typeof customElements !== "undefined" && !customElements.get("vite-error-ove
     app.use(vite.middlewares);
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running at http://localhost:${PORT}`);
   });
+
+  const gracefulShutdown = (signal: string) => {
+    console.log(`Received ${signal}, closing HTTP server cleanly.`);
+    httpServer.close(() => {
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.once('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.once('SIGINT', () => gracefulShutdown('SIGINT'));
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start server:', err);
+  console.error('Failed to start server:', redactSecrets(err?.message || String(err)));
   process.exit(1);
 });

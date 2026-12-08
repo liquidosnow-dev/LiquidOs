@@ -791,16 +791,29 @@ export function getUnifiedOneProjectFiles(): ProjectFile[] {
     ];
     function renderLinks() {
       const el = document.getElementById('chainRows');
-      el.innerHTML = links.map(l => \`
-        <div class="p-3 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
-          <div class="truncate">
-            <span class="text-cyan-400">\${l.id}</span>
-            <span class="text-slate-600 mx-2">·</span>
-            <span class="text-slate-200">\${l.action}</span>
-          </div>
-          <div class="shrink-0 text-slate-400">\${l.status} · \${l.digest}</div>
-        </div>
-      \`).join('');
+      if (!el) return;
+      el.replaceChildren();
+      for (const l of links) {
+        const row = document.createElement('div');
+        row.className = 'p-3 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between gap-2';
+        const left = document.createElement('div');
+        left.className = 'truncate';
+        const idSpan = document.createElement('span');
+        idSpan.className = 'text-cyan-400';
+        idSpan.textContent = String(l.id);
+        const dotSpan = document.createElement('span');
+        dotSpan.className = 'text-slate-600 mx-2';
+        dotSpan.textContent = '·';
+        const actSpan = document.createElement('span');
+        actSpan.className = 'text-slate-200';
+        actSpan.textContent = String(l.action);
+        left.append(idSpan, dotSpan, actSpan);
+        const right = document.createElement('div');
+        right.className = 'shrink-0 text-slate-400';
+        right.textContent = String(l.status) + ' · ' + String(l.digest);
+        row.append(left, right);
+        el.appendChild(row);
+      }
     }
     function appendRecord(e) {
       e.preventDefault();
