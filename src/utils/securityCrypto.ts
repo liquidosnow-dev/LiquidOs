@@ -147,7 +147,7 @@ export function simulateAesGcmEncrypt(plaintext: string): { ciphertext: string; 
   const iv = Array.from({ length: 12 }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');
   const tag = Array.from({ length: 16 }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');
   // Simple obfuscated base64 simulation representing encrypted block
-  let encoded = '';
+  let encoded: string;
   try {
     encoded = btoa(unescape(encodeURIComponent(plaintext)));
   } catch {

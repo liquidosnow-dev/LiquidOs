@@ -184,7 +184,7 @@ export function buildAssetLinksJson(packageId: string, fingerprints: string[]) {
 }
 
 export function buildTwaManifestJson(config: PlayStoreReleaseConfig) {
-  let host = 'liquidos.one';
+  let host: string;
   try {
     host = new URL(config.originUrl).host || 'liquidos.one';
   } catch {

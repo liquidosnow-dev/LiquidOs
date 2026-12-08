@@ -49,6 +49,7 @@ describe('Sovereign Outbox Sync Worker', () => {
 
   afterEach(() => {
     stopSyncWorker();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 

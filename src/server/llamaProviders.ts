@@ -17,6 +17,7 @@ const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
 export function assertLocalLoopbackUrl(rawUrl: string): string {
   const cleaned = rawUrl.trim();
+  // eslint-disable-next-line no-control-regex
   if (/[\x00-\x1f\x7f]/.test(cleaned)) {
     throw new Error('Local model endpoint contains disallowed control characters.');
   }
@@ -271,8 +272,8 @@ export async function runLlamaProviderChat(
       : 1024;
   const retryBudget = Math.max(0, Math.min(1, Math.round(params.maxRetries ?? 1)));
 
-  let endpoint = '';
-  let model = '';
+  let endpoint: string;
+  let model: string;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };

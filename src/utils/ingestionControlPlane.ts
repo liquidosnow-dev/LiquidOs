@@ -672,8 +672,8 @@ export async function executeAtomicIngestionTransaction(params: {
       ? `Uploaded ${uploadedFiles[0].path}`
       : `Uploaded ${uploadedFiles.length} local files into workspace`;
 
-  let committedProject: Project = project;
-  let commitRecord: Commit | null = null;
+  let committedProject: Project;
+  let commitRecord: Commit | null;
 
   try {
     beforeCommitStep?.();

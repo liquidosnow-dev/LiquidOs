@@ -98,7 +98,7 @@ export function isValidConnectorId(id: unknown): id is ConnectorId {
 
 function normalizeOwnerUid(uid?: string): string {
   const cleaned = String(uid || 'anonymous_local')
-    .replace(/[^a-zA-Z0-9_\-]/g, '_')
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
     .slice(0, 128);
   return cleaned || 'anonymous_local';
 }
@@ -178,6 +178,22 @@ export function disconnectConnectorToken(params: {
     writeVaultStore(store, vaultFile);
   }
   return toSafeStatus(params.connectorId, undefined);
+}
+
+export function purgeConnectorTokens(params: {
+  ownerUid?: string;
+  vaultFile?: string;
+}): { purgedCount: number; ownerUid: string } {
+  const uid = normalizeOwnerUid(params.ownerUid);
+  const vaultFile = params.vaultFile || VAULT_FILE;
+  const store = readVaultStore(vaultFile);
+  const existing = store[uid];
+  const purgedCount = existing ? Object.keys(existing).length : 0;
+  if (existing) {
+    delete store[uid];
+    writeVaultStore(store, vaultFile);
+  }
+  return { purgedCount, ownerUid: uid };
 }
 
 export function getUnsealedConnectorToken(params: {

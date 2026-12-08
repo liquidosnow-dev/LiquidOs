@@ -1,0 +1,16 @@
+node_modules
+dist
+.git
+.env
+.env.*
+!.env.example
+.control-plane-state
+.vitest-coverage
+artifacts
+data
+android/**/.gradle
+android/**/build
+*.db
+*.db-wal
+*.db-shm
+.DS_Store

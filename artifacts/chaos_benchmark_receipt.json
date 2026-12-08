@@ -3,8 +3,8 @@
   "seed": 1337,
   "iterations": 1,
   "timeoutMs": 25000,
-  "startedAtIso": "2026-12-08T03:44:21.892Z",
-  "durationMs": 2288,
+  "startedAtIso": "2026-12-08T08:45:32.001Z",
+  "durationMs": 2281,
   "verdict": "PASS",
   "totalScenarios": 15,
   "passedScenarios": 15,
@@ -16,7 +16,7 @@
       "total": 4,
       "passed": 4,
       "failed": 0,
-      "avgMs": 23.75
+      "avgMs": 22
     },
     "sandbox-byok": {
       "total": 3,
@@ -28,13 +28,13 @@
       "total": 3,
       "passed": 3,
       "failed": 0,
-      "avgMs": 5.67
+      "avgMs": 5
     },
     "storage-sql": {
       "total": 3,
       "passed": 3,
       "failed": 0,
-      "avgMs": 28
+      "avgMs": 28.33
     },
     "genui-uri": {
       "total": 1,
@@ -70,7 +70,7 @@
       "observedResult": "safeSelect=true, sqlBlocked=4/4, pathTraversalBlocked=true",
       "failClosed": true,
       "passed": true,
-      "durationMs": 1
+      "durationMs": 2
     },
     {
       "id": "genui-snippet-sanitization",
@@ -92,7 +92,7 @@
       "observedResult": "intRejected=true, loneSurrogateRejected=true",
       "failClosed": true,
       "passed": true,
-      "durationMs": 1
+      "durationMs": 0
     },
     {
       "id": "crypto-jcs-parity",
@@ -103,7 +103,7 @@
       "observedResult": "3/3 RFC 8785 edge vectors bit-identical across TS & Python (sha=eb725c46265a)",
       "failClosed": false,
       "passed": true,
-      "durationMs": 46
+      "durationMs": 41
     },
     {
       "id": "abuse-replay-origin-auth",
@@ -114,7 +114,7 @@
       "observedResult": "first=200, replay=409, csrf=403, rbac=403, timingSafeEq=true",
       "failClosed": true,
       "passed": true,
-      "durationMs": 7
+      "durationMs": 6
     },
     {
       "id": "sandbox-isolation-timeout",
@@ -125,7 +125,7 @@
       "observedResult": "globals=undefined:undefined, loopTimedOut=true, oversizeBlocked=true",
       "failClosed": true,
       "passed": true,
-      "durationMs": 2007
+      "durationMs": 2005
     },
     {
       "id": "byok-circuit-breaker-abort",
@@ -158,7 +158,7 @@
       "observedResult": "encodedBypassBlocked=5/5",
       "failClosed": true,
       "passed": true,
-      "durationMs": 9
+      "durationMs": 8
     },
     {
       "id": "byok-secret-scrubbing",
@@ -169,7 +169,7 @@
       "observedResult": "All 4 canary tokens scrubbed from logs/errors",
       "failClosed": true,
       "passed": true,
-      "durationMs": 8
+      "durationMs": 10
     },
     {
       "id": "abuse-ssrf-redirect-blocking",
@@ -213,7 +213,7 @@
       "observedResult": "preValid=true, oldKeyVerifiedPostRotation=true, rotDualValid=true, tamperedRejected=true",
       "failClosed": true,
       "passed": true,
-      "durationMs": 4
+      "durationMs": 3
     }
   ],
   "crossRuntimeExtras": {

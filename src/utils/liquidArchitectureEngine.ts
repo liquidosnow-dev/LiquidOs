@@ -18,7 +18,6 @@ import type {
   BarrierCheckResult,
   HandoffStage,
   WayopenManifestV11,
-  HandoffStateRecord,
   EnterpriseConnector,
   McpHandoffSession,
   DualInferenceConfig,

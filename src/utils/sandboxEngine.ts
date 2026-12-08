@@ -1,6 +1,5 @@
 import type {
   CloudSandboxSpecs,
-  SandboxMetrics,
   CloudflareBindings,
   GensparkSiteConfig,
   CloudflareAccountConfig,
@@ -578,7 +577,7 @@ export function executeTerminalCommand(
   cmd: string,
   files: ProjectFile[],
   specs: CloudSandboxSpecs,
-  bindings: CloudflareBindings
+  _bindings: CloudflareBindings
 ): { output: string; exitCode: number } {
   const trimmed = cmd.trim();
   if (!trimmed) {
@@ -604,15 +603,16 @@ export function executeTerminalCommand(
       }
       return { output: 'Linux', exitCode: 0 };
 
-    case 'uptime':
+    case 'uptime': {
       const hours = Math.floor(specs.uptimeSeconds / 3600);
       const mins = Math.floor((specs.uptimeSeconds % 3600) / 60);
       return {
         output: ` 02:08:14 up ${hours}h ${mins}m, 1 user, load average: 0.18, 0.24, 0.19 (4 vCPUs)`,
         exitCode: 0,
       };
+    }
 
-    case 'ls':
+    case 'ls': {
       const isLong = trimmed.includes('-l') || trimmed.includes('-la');
       if (isLong) {
         const lines = [
@@ -630,8 +630,9 @@ export function executeTerminalCommand(
         output: files.map(f => f.path).join('  ') + '  node_modules  .git  .env',
         exitCode: 0,
       };
+    }
 
-    case 'cat':
+    case 'cat': {
       const targetPath = parts[1];
       if (!targetPath) {
         return { output: 'cat: missing file operand', exitCode: 1 };
@@ -641,6 +642,7 @@ export function executeTerminalCommand(
         return { output: found.content, exitCode: 0 };
       }
       return { output: `cat: ${targetPath}: No such file or directory`, exitCode: 1 };
+    }
 
     case 'pnpm':
     case 'npm':

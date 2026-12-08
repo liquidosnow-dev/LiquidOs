@@ -1,6 +1,5 @@
 import express from 'express';
 import type { Request, Response } from 'express';
-import { createServer as createViteServer } from 'vite';
 import dotenv from 'dotenv';
 import path from 'path';
 import { GoogleGenAI } from '@google/genai';
@@ -22,12 +21,14 @@ import {
   fetchSearchConsoleSites,
   isValidConnectorId,
   listSafeConnectorStatuses,
+  purgeConnectorTokens,
   queryPerplexitySonar,
   querySearchConsoleAnalytics,
   redactSecrets,
   saveSealedConnectorToken,
 } from './src/server/connectorVault.ts';
 import {
+  getLlamaCircuitBreakerState,
   getLlamaProvidersStatus,
   runLlamaProviderChat,
   type LlamaProviderId,
@@ -45,7 +46,6 @@ import {
   ENTERPRISE_CONNECTORS_CATALOG,
   createMcpHandoff,
   DUAL_INFERENCE_SPEC,
-  generateDaemonNotepads,
   VERIFICATION_DISCIPLINES,
   LITERT_EDGE_MODELS,
   evaluateEdgeModelRamCompatibility,
@@ -64,7 +64,6 @@ import {
 } from './src/utils/contractRegistry.ts';
 import {
   validateSqlRuleS4,
-  verifyIngressToken,
   appendSubstrateLedger,
   verifySubstrateLedger,
   dispatchSubstrateToolLocal,
@@ -109,8 +108,37 @@ import {
 } from './src/utils/originNexusGovernance.ts';
 
 
+import { validateServerEnv } from './src/server/envSchema.ts';
+import { apiNotFoundHandler, apiErrorHandler } from './src/server/errorMiddleware.ts';
+import {
+  createRateLimitMiddleware,
+  getOperationalMetrics,
+  requestTelemetryAndLoggingMiddleware,
+  securityHeadersMiddleware,
+} from './src/server/securityMiddleware.ts';
+import {
+  benchmarkModelSchema,
+  canonicalizeRequestSchema,
+  connectorPurgeSchema,
+  dualInferenceSchema,
+  osDbQueryRequestSchema,
+  toolExecuteRequestSchema,
+  toolFetchRequestSchema,
+  trainingStateSchema,
+  validateJsonBody,
+} from './src/server/requestSchemas.ts';
+
+const envSummary = validateServerEnv();
+if (!envSummary.ok) {
+  console.error('[Startup Env Validation Failed]', envSummary.errors.join('; '));
+  process.exit(1);
+}
+for (const warning of envSummary.warnings) {
+  console.warn('[Startup Env Warning]', redactSecrets(warning));
+}
+
 const app = express();
-const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+const PORT = envSummary.port;
 
 function assertSameOriginMutation(req: Request, res: Response): boolean {
   const check = checkSameOriginRequest({
@@ -146,11 +174,14 @@ function assertDevWorkspaceWritable(res: Response, actionLabel: string): boolean
 
 function isValidConnectorOwnerUid(uid: unknown): boolean {
   if (uid === undefined || uid === null || uid === '') return true;
-  return typeof uid === 'string' && /^[a-zA-Z0-9_\-]{1,128}$/.test(uid);
+  return typeof uid === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(uid);
 }
 
+app.use(securityHeadersMiddleware);
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+app.use('/api', createRateLimitMiddleware({ maxRequests: envSummary.rateLimitMax, windowMs: 60_000 }));
+app.use('/api', requestTelemetryAndLoggingMiddleware);
 
 // Helper to get GoogleGenAI client if API key is present
 function getAiClient() {
@@ -168,7 +199,7 @@ function getAiClient() {
 
 // 1. Tool execution endpoint (Isolated node:vm JS sandbox, Python 3 subprocess & Math)
 // Shared implementation with TanStack Start server functions (src/server/toolFunctions.ts)
-app.post('/api/tools/execute', async (req: Request, res: Response) => {
+app.post('/api/tools/execute', validateJsonBody(toolExecuteRequestSchema), async (req: Request, res: Response) => {
   if (!assertSameOriginMutation(req, res)) return;
   const { code, language = 'javascript' } = (req.body || {}) as {
     code?: unknown;
@@ -196,7 +227,7 @@ app.post('/api/tools/execute', async (req: Request, res: Response) => {
 });
 
 // 2. Web Fetch Tool Endpoint (with SSRF + redirect-hop protection)
-app.post('/api/tools/fetch', async (req: Request, res: Response) => {
+app.post('/api/tools/fetch', validateJsonBody(toolFetchRequestSchema), async (req: Request, res: Response) => {
   if (!assertSameOriginMutation(req, res)) return;
   const { url } = (req.body || {}) as { url?: unknown };
   if (!url || typeof url !== 'string') {
@@ -214,7 +245,6 @@ app.post('/api/ai/chat', async (req: Request, res: Response) => {
     model = 'gemini-3.8-flash',
     systemInstruction,
     persona,
-    toolsEnabled = true,
     vectorContext = [],
   } = req.body || {};
 
@@ -304,7 +334,7 @@ app.post('/api/ai/chat', async (req: Request, res: Response) => {
 });
 
 // Helper for intelligent fallback code generation
-function generateSynthesizedResponse(prompt: string, persona?: string): string {
+function generateSynthesizedResponse(prompt: string, _persona?: string): string {
   const p = prompt.toLowerCase();
 
   if (p.includes('vault') || p.includes('pipeline') || p.includes('liquid') || p.includes('hook')) {
@@ -567,8 +597,8 @@ app.get('/api/connectors', (req: Request, res: Response) => {
 });
 
 // Dual-Stream Inference (Focused vs Exploratory)
-app.post('/api/inference/dual', async (req: Request, res: Response) => {
-  const { prompt = 'Analyze system security topology' } = req.body;
+app.post('/api/inference/dual', validateJsonBody(dualInferenceSchema), async (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
 
   res.json({
     success: true,
@@ -608,7 +638,8 @@ app.get('/api/models/allowlist', (_req: Request, res: Response) => {
 });
 
 // Benchmark Edge Model on iPad A16 (6 GB RAM / ~2.8 GB Envelope)
-app.post('/api/models/benchmark', (req: Request, res: Response) => {
+app.post('/api/models/benchmark', validateJsonBody(benchmarkModelSchema), (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const { modelName = 'Gemma-4-E2B-it', deviceRamGb = 6, peakBudgetMb = 2800, enableMtp = true } = req.body;
   const model = LITERT_EDGE_MODELS.find(m => m.name.toLowerCase() === modelName.toLowerCase()) || LITERT_EDGE_MODELS[0];
   const evalResult = evaluateEdgeModelRamCompatibility(model, Number(deviceRamGb), Number(peakBudgetMb));
@@ -899,7 +930,8 @@ function runPythonJcs(rawJson: string): {
   }
 }
 
-app.post('/api/contract/canonicalize', (req: Request, res: Response) => {
+app.post('/api/contract/canonicalize', validateJsonBody(canonicalizeRequestSchema), (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
   const { rawText } = req.body as { rawText?: string };
   if (typeof rawText !== 'string' || !rawText.trim()) {
     return res.status(400).json({ error: 'rawText JSON payload is required' });
@@ -1070,6 +1102,7 @@ function resolveSafeUtilsFile(relPath: string, requireTestFile = false): string 
 }
 
 function stripAnsi(str: string): string {
+  // eslint-disable-next-line no-control-regex
   return str.replace(/\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g, '');
 }
 
@@ -2002,7 +2035,7 @@ function collectPlayStoreRuntimeEvidence(config: PlayStoreReleaseConfig): PlaySt
     ? 'com.android.library'
     : null;
 
-  let testFilesCount = 0;
+  let testFilesCount: number;
   let estimatedUnitTestsCount = 0;
   try {
     const utilsFiles = fs.readdirSync(UTILS_DIR).filter((f) => f.endsWith('.test.ts'));
@@ -2014,6 +2047,7 @@ function collectPlayStoreRuntimeEvidence(config: PlayStoreReleaseConfig): PlaySt
     }
   } catch {
     testFilesCount = 0;
+    estimatedUnitTestsCount = 0;
   }
 
   const ruleS4Ok =
@@ -2514,7 +2548,7 @@ app.get('/api/os/state', (_req: Request, res: Response) => {
   return res.json(serverOsDb.getSnapshot());
 });
 
-app.post('/api/os/db/query', (req: Request, res: Response) => {
+app.post('/api/os/db/query', validateJsonBody(osDbQueryRequestSchema), (req: Request, res: Response) => {
   if (!assertSameOriginMutation(req, res)) return;
   const sql = typeof req.body?.sql === 'string' ? req.body.sql : '';
   if (!sql.trim()) {
@@ -3306,6 +3340,13 @@ app.post('/api/connectors/disconnect', (req: Request, res: Response) => {
   return res.json({ ok: true, status });
 });
 
+app.delete('/api/connectors/purge', validateJsonBody(connectorPurgeSchema), (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
+  const body = (req.body || {}) as { ownerUid?: string };
+  const result = purgeConnectorTokens({ ownerUid: body.ownerUid });
+  return res.json({ ok: true, ...result });
+});
+
 app.post('/api/connectors/google-drive/files', async (req: Request, res: Response) => {
   if (!assertSameOriginMutation(req, res)) return;
   const body = (req.body || {}) as { ownerUid?: string; query?: string; pageSize?: number };
@@ -3421,11 +3462,24 @@ app.post('/api/providers/llama/chat', async (req: Request, res: Response) => {
 });
 
 // Health check
-app.get('/api/health', (req: Request, res: Response) => {
+app.get('/api/health', (_req: Request, res: Response) => {
   res.json({
     status: 'ok',
+    nodeEnv: envSummary.nodeEnv,
+    envValid: envSummary.ok,
     geminiKeyConfigured: Boolean(process.env.GEMINI_API_KEY),
+    rateLimitMax: envSummary.rateLimitMax,
+    requestTimeoutMs: envSummary.requestTimeoutMs,
+    uptimeSec: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
+  });
+});
+
+app.get('/api/metrics', (_req: Request, res: Response) => {
+  return res.json({
+    ok: true,
+    metrics: getOperationalMetrics(),
+    circuitBreakers: getLlamaCircuitBreakerState(),
   });
 });
 
@@ -3448,7 +3502,7 @@ app.get('/api/training/state', (_req: Request, res: Response) => {
   }
 });
 
-app.post('/api/training/state', (req: Request, res: Response) => {
+app.post('/api/training/state', validateJsonBody(trainingStateSchema), (req: Request, res: Response) => {
   if (!assertSameOriginMutation(req, res)) return;
   let tmpPath = '';
   try {
@@ -3482,6 +3536,9 @@ app.post('/api/training/state', (req: Request, res: Response) => {
 });
 
 async function startServer() {
+  app.use('/api', apiNotFoundHandler);
+  app.use(apiErrorHandler);
+
   if (process.env.NODE_ENV === 'production') {
     app.use(express.static('dist'));
     app.get(/.*/, (req: Request, res: Response, next) => {
@@ -3548,6 +3605,7 @@ if (typeof customElements !== "undefined" && !customElements.get("vite-error-ove
       `.trim());
     });
 
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
@@ -3562,6 +3620,9 @@ if (typeof customElements !== "undefined" && !customElements.get("vite-error-ove
   const httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running at http://localhost:${PORT}`);
   });
+  httpServer.requestTimeout = envSummary.requestTimeoutMs;
+  httpServer.headersTimeout = Math.min(envSummary.requestTimeoutMs + 5000, 60_000);
+  httpServer.keepAliveTimeout = 65_000;
 
   const gracefulShutdown = (signal: string) => {
     console.log(`Received ${signal}, closing HTTP server cleanly.`);

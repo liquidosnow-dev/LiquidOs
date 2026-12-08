@@ -4,9 +4,6 @@ import {
   INITIAL_SANDBOX_SPECS,
   INITIAL_CLOUDFLARE_BINDINGS,
   INITIAL_GENSPARK_SITE,
-  INITIAL_CLOUDFLARE_ACCOUNT,
-  INITIAL_GITHUB_REPO,
-  INITIAL_BACKUPS,
   getHonoFullstackInitialFiles,
   executeTerminalCommand,
 } from './sandboxEngine';

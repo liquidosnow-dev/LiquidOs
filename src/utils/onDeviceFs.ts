@@ -163,6 +163,7 @@ export function validateIngestPath(
   }
   if (
     trimmed.includes('\0') ||
+    // eslint-disable-next-line no-control-regex
     /[\u0000-\u001F\u007F\u200E\u200F\u202A-\u202E\u2066-\u2069]/.test(trimmed) ||
     /%(?:25)*00/i.test(trimmed)
   ) {
@@ -785,6 +786,7 @@ async function decodeAndValidateTextFile(
   }
 
   // Reject non-whitespace C0 control characters (binary content disguised in UTF-8 text)
+  // eslint-disable-next-line no-control-regex
   if (/[\u0001-\u0008\u000B\u000C\u000E-\u001F]/.test(content)) {
     return { ok: false, reason: 'Binary control character payload rejected' };
   }

@@ -23,7 +23,6 @@ import {
   generateDaemonNotepads,
   IOS_ENTRY_POINTS,
   VERIFICATION_DISCIPLINES,
-  DUAL_INFERENCE_SPEC,
   LITERT_EDGE_MODELS,
   evaluateEdgeModelRamCompatibility,
   SEVENTEEN_SOURCES_INVENTORY,

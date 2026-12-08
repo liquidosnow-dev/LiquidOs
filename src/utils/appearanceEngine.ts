@@ -82,7 +82,7 @@ export function parseAppearanceCommand(
     };
   }
 
-  let next: AppearancePreferences = { ...current };
+  const next: AppearancePreferences = { ...current };
   const changes: string[] = [];
 
   if (/\b(amber|canary|gold|warm)\b/.test(text)) {

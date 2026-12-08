@@ -1938,7 +1938,7 @@ export function createAuthoritativeControlPlaneEngine(options?: {
           linearizationSeq: authRes.linearizationSeq,
         };
       }
-      let parsedPayload: Record<string, unknown> | null = null;
+      let parsedPayload: Record<string, unknown> | null;
       try {
         parsedPayload = JSON.parse(candidate.canonicalPayload);
       } catch {

@@ -448,7 +448,7 @@ export function queryLiquidChromeOsDb(
   const tableMatch = normalized.match(/\bFROM\s+([a-zA-Z0-9_]+)/i);
   const table = (tableMatch ? tableMatch[1] : 'os_layers').toLowerCase();
 
-  let sourceRows: Array<Record<string, unknown>> = [];
+  let sourceRows: Array<Record<string, unknown>>;
 
   switch (table) {
     case 'os_layers':

@@ -116,6 +116,7 @@ export async function assertSafePublicHttpUrl(
   rawUrl: string,
   lookupFn: typeof dns.lookup = dns.lookup
 ): Promise<URL> {
+  // eslint-disable-next-line no-control-regex
   if (/[\x00-\x1f\x7f]/.test(rawUrl)) {
     throw new Error('Blocked URL containing control characters');
   }

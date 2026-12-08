@@ -56,6 +56,8 @@ describe('Sentiment Analytics & Metrics Store', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     if (originalTelemetryEnv === undefined) {
       delete process.env.VITE_SENTIMENT_TELEMETRY_URL;
     } else {

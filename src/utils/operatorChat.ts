@@ -73,7 +73,7 @@ export function classifyOperatorInput(
 }
 
 export function getOperatorChatStorageKey(uid?: string | null): string {
-  const safeUid = (uid || 'local').replace(/[^a-zA-Z0-9_\-]/g, '_').slice(0, 64) || 'local';
+  const safeUid = (uid || 'local').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64) || 'local';
   return `liquidos_operator_chat_v1_${safeUid}`;
 }
 

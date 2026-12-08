@@ -2,9 +2,8 @@
 """Unified CI security gate runner (Increment B).
 
 Executes substrate security suites in order:
-  1. tests/test_rule_s4.py
-  2. tests/test_fts5_hybrid_search.py
-  3. tests/test_dual_layer_security.py
+  1. tests/test_an_nexus.py
+  2. tests/test_auth_continuity.py
 
 On full pass, writes a PVA-001 style verification receipt JSON.
 Exits non-zero on any failure (CI-blocking).
@@ -13,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -22,9 +22,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 DEFAULT_SUITES = [
-    "tests/test_rule_s4.py",
-    "tests/test_fts5_hybrid_search.py",
-    "tests/test_dual_layer_security.py",
+    "tests/test_an_nexus.py",
+    "tests/test_auth_continuity.py",
+    "tests/test_backup_restore.py",
 ]
 
 
@@ -40,20 +40,26 @@ def _run_suite(repo: Path, suite: Path) -> dict:
             "detail": f"file not found: {target}",
         }
 
+    env = dict(os.environ)
+    existing_pp = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = f"{repo}{os.pathsep}{existing_pp}" if existing_pp else str(repo)
+
     # Prefer pytest if available; fall back to unittest module path
     cmd = [sys.executable, "-m", "pytest", str(target), "-q", "--tb=short"]
     try:
         proc = subprocess.run(
             cmd,
             cwd=str(repo),
+            env=env,
             capture_output=True,
             text=True,
             timeout=600,
         )
     except FileNotFoundError:
         proc = subprocess.run(
-            [sys.executable, str(target)],
+            [sys.executable, "-m", "unittest", str(suite)],
             cwd=str(repo),
+            env=env,
             capture_output=True,
             text=True,
             timeout=600,
@@ -67,11 +73,12 @@ def _run_suite(repo: Path, suite: Path) -> dict:
             "detail": "suite exceeded 600s",
         }
 
-    # If pytest module missing, retry plain execution
+    # If pytest module missing, retry unittest runner
     if proc.returncode != 0 and "No module named pytest" in (proc.stderr or ""):
         proc = subprocess.run(
-            [sys.executable, str(target)],
+            [sys.executable, "-m", "unittest", str(suite)],
             cwd=str(repo),
+            env=env,
             capture_output=True,
             text=True,
             timeout=600,

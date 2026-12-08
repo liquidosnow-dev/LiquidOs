@@ -145,7 +145,7 @@ test('ING-06 & ING-11: syncFilesToDeviceWithRecovery records partial write failu
   // Case 1: Partial failure when 2nd file throws permission/I/O fault
   const partialHandle: any = {
     name: 'mock-host-dir',
-    async getDirectoryHandle(name: string) {
+    async getDirectoryHandle(_name: string) {
       return {
         async getFileHandle(fname: string) {
           if (fname === 'b.json') {

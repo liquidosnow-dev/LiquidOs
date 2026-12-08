@@ -28,12 +28,22 @@ jobs:
         with:
           python-version: '3.12'
       - run: bun install --frozen-lockfile
+      - name: Install Python test crypto dependency
+        run: python3 -m pip install --quiet cryptography
+      - name: Static source secret scan gate
+        run: npm run security:secrets
       - name: Firestore security rules lint gate
         run: npx eslint firestore.rules
+      - name: Code quality lint gate (zero warnings)
+        run: npm run lint:code
       - name: TypeScript typecheck gate
         run: npm run lint
-      - name: Vitest parity & tool server function suite
+      - name: Dependency audit gate (untracked high/critical CVEs)
+        run: npm run security:audit
+      - name: Vitest parity, isolation & E2E HTTP suite
         run: npm test
+      - name: Python substrate & backup/restore security gate suite
+        run: python3 scripts/run_security_gates.py
       - name: Seeded cross-runtime chaos & security benchmark gate
         run: npm run chaos
       - name: Pre-delivery Android AGP 9.x & QA matrix gate
@@ -41,8 +51,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: chaos-benchmark-receipt
-          path: artifacts/chaos_benchmark_receipt.json
+          name: verification-receipts
+          path: |
+            artifacts/chaos_benchmark_receipt.json
+            artifacts/pva_security_receipt.json
       - name: Build static preview mirror
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
@@ -54,6 +66,7 @@ jobs:
           trap "kill $SERVER_PID 2>/dev/null || true" EXIT
           sleep 2
           curl -sf http://127.0.0.1:3919/api/health
+          curl -sf http://127.0.0.1:3919/api/metrics
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
