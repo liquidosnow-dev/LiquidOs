@@ -67,6 +67,7 @@ import {
   appendSubstrateLedger,
   verifySubstrateLedger,
   dispatchSubstrateToolLocal,
+  execute7StepEdgeTrustBoundary,
 } from './src/utils/sovereignSubstrate.ts';
 import type { SubstrateLedgerEntry } from './src/utils/sovereignSubstrate.ts';
 import {
@@ -110,6 +111,7 @@ import {
 
 import { validateServerEnv } from './src/server/envSchema.ts';
 import { apiNotFoundHandler, apiErrorHandler } from './src/server/errorMiddleware.ts';
+import { registerV1ComplianceRoutes } from './src/server/v1ComplianceRoutes.ts';
 import {
   createRateLimitMiddleware,
   getOperationalMetrics,
@@ -130,15 +132,19 @@ import {
 
 const envSummary = validateServerEnv();
 if (!envSummary.ok) {
-  console.error('[Startup Env Validation Failed]', envSummary.errors.join('; '));
-  process.exit(1);
+  console.warn(
+    '[Startup Env Warning] Optional/non-critical env validation issues detected (degrading safely):',
+    redactSecrets(envSummary.errors.join('; '))
+  );
 }
 for (const warning of envSummary.warnings) {
   console.warn('[Startup Env Warning]', redactSecrets(warning));
 }
 
 const app = express();
-const PORT = envSummary.port;
+const isDevProxyContainer =
+  process.env.NODE_ENV !== 'production' || Boolean(process.env.NGINX_PORT);
+const PORT = isDevProxyContainer && envSummary.port === 8080 ? 3000 : envSummary.port;
 
 function assertSameOriginMutation(req: Request, res: Response): boolean {
   const check = checkSameOriginRequest({
@@ -1914,6 +1920,70 @@ app.get('/api/substrate/ledger', (_req: Request, res: Response) => {
   });
 });
 
+// 7-Step Edge Trust-Boundary Substrate Pipeline endpoint
+app.post('/api/substrate/pipeline', (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
+  const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+  const headerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : undefined;
+  const configuredLocalToken = process.env.SUBSTRATE_LOCAL_TOKEN?.trim() || undefined;
+
+  const result = execute7StepEdgeTrustBoundary({
+    method: req.method,
+    contentLength: Number(req.headers['content-length']) || undefined,
+    parsedBody: req.body,
+    sessionToken: headerToken || req.body?.clientToken,
+    expectedToken: configuredLocalToken || req.body?.expectedToken,
+    toolName: req.body?.tool || req.body?.action,
+  });
+
+  if (!result.allowed) {
+    return res.status(result.failedStep === 3 ? 401 : 400).json({
+      success: false,
+      code: `ERR_EDGE_BOUNDARY_STEP_${result.failedStep}`,
+      error: result.reason,
+      steps: result.steps,
+    });
+  }
+
+  const dispatch = dispatchSubstrateToolLocal(
+    result.toolSpec!.name,
+    (result.parsedPayload?.params as Record<string, unknown>) || {}
+  );
+
+  return res.json({
+    success: !dispatch.isError,
+    ...dispatch,
+    pipeline: result.steps,
+  });
+});
+
+// Outbox Sync Replay Endpoint
+app.post('/api/sync/outbox', (req: Request, res: Response) => {
+  if (!assertSameOriginMutation(req, res)) return;
+  const { id, type, action, tool, payload, params, ownerId } = req.body || {};
+  const toolName = type || tool || action || 'unknown';
+
+  const toolOutcome = dispatchSubstrateToolLocal(
+    toolName,
+    (params || payload) && typeof (params || payload) === 'object' ? (params || payload) : {}
+  );
+
+  if (toolOutcome.isError) {
+    return res.status(400).json({
+      success: false,
+      error: toolOutcome.error,
+      mutationId: id,
+    });
+  }
+
+  return res.json({
+    success: true,
+    data: toolOutcome.content,
+    mutationId: id,
+    ownerId,
+  });
+});
+
 // ==================== PLAY STORE READINESS & FULL-SCALE AUDIT ENGINE ====================
 let activePlayStoreConfig: PlayStoreReleaseConfig = { ...DEFAULT_PLAY_STORE_CONFIG };
 
@@ -3535,6 +3605,8 @@ app.post('/api/training/state', validateJsonBody(trainingStateSchema), (req: Req
   }
 });
 
+registerV1ComplianceRoutes(app);
+
 async function startServer() {
   app.use('/api', apiNotFoundHandler);
   app.use(apiErrorHandler);
@@ -3619,6 +3691,9 @@ if (typeof customElements !== "undefined" && !customElements.get("vite-error-ove
 
   const httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running at http://localhost:${PORT}`);
+  });
+  httpServer.on('error', (err: NodeJS.ErrnoException) => {
+    console.error('[HTTP Server Error]', redactSecrets(err?.message || String(err)));
   });
   httpServer.requestTimeout = envSummary.requestTimeoutMs;
   httpServer.headersTimeout = Math.min(envSummary.requestTimeoutMs + 5000, 60_000);

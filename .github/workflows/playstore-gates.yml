@@ -1,0 +1,70 @@
+name: Pre-Play Store Release Verification Gates
+
+on:
+  push:
+    branches: [ main, "release/*" ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  static-and-unit-gates:
+    runs-on: ubuntu-latest
+    env:
+      BUNDLETOOL_VERSION: "1.18.1"
+      AAB_PATH: "android/app/build/outputs/bundle/release/app-release.aab"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (matches android/app/build.gradle.kts)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android command-line tools & SDK 35
+        uses: android-actions/setup-android@v3
+
+      - name: Install pinned bundletool release
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar" -o /usr/local/bin/bundletool.jar
+          printf '#!/usr/bin/env bash\nexec java -jar /usr/local/bin/bundletool.jar "$@"\n' > /usr/local/bin/bundletool
+          chmod +x /usr/local/bin/bundletool
+          bundletool version
+
+      - name: Run Gate 4 & Gate 5 Unit Compliance Tests
+        run: |
+          set -euo pipefail
+          if [[ -x android/gradlew ]]; then
+            ./android/gradlew -p android :app:testReleaseUnitTest --tests "com.liquidos.one.compliance.Gate4And5ComplianceTest"
+          else
+            gradle -p android :app:testReleaseUnitTest --tests "com.liquidos.one.compliance.Gate4And5ComplianceTest"
+          fi
+
+      - name: Build Signed Release AAB
+        run: |
+          set -euo pipefail
+          if [[ -x android/gradlew ]]; then
+            ./android/gradlew -p android :app:bundleRelease
+          else
+            gradle -p android :app:bundleRelease
+          fi
+
+      - name: Execute Gate 1 (16KB ELF), Gate 7 (Manifest) & Gate 10 (Provenance)
+        run: |
+          set -euo pipefail
+          chmod +x scripts/playstore/run_all_gates.sh
+          ./scripts/playstore/run_all_gates.sh static "$AAB_PATH"
+
+      - name: Archive Provenance Checksum & Gate 10 Checklist
+        uses: actions/upload-artifact@v4
+        with:
+          name: aab-provenance-sha256
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab.sha256
+            docs/PLAYSTORE_GATE10_CHECKLIST.md

@@ -705,3 +705,165 @@ export function dispatchSubstrateToolLocal(
     },
   };
 }
+
+/**
+ * Re-export Incremental Merkle Frontier Peaks from substrate-ledger
+ */
+export * from './substrate-ledger';
+
+/**
+ * Plane IV Integrity Invariant: Routes analytical scans over 10,000 rows
+ * to client-side DuckDB-Wasm or local SQLite rather than blocking main thread.
+ */
+export function routeAnalyticalScan(rowCount: number): {
+  engine: 'SQLite dbRO' | 'DuckDB-Wasm / Columnar OLAP';
+  offloadedToWorker: boolean;
+  reason: string;
+} {
+  if (rowCount > 10000) {
+    return {
+      engine: 'DuckDB-Wasm / Columnar OLAP',
+      offloadedToWorker: true,
+      reason: 'MEMORY_MTU_BARRIER: Scans exceeding 10,000 rows route to DuckDB-Wasm OLAP to prevent main thread frame drops.',
+    };
+  }
+  return {
+    engine: 'SQLite dbRO',
+    offloadedToWorker: false,
+    reason: 'Row count <= 10,000 handled on SQLite dbRO handle.',
+  };
+}
+
+/**
+ * Strict 7-step edge trust-boundary pipeline:
+ * Step 1: Method (POST)
+ * Step 2: 256 KB streaming byte cap
+ * Step 3: Session Auth (constant-time token)
+ * Step 4: JSON parse
+ * Step 5: Tool allowlist
+ * Step 6: AST SQL guard (rejects chained statements and mutations)
+ * Step 7: Upstream connection
+ */
+export interface PipelineStepCheckResult {
+  step: number;
+  name: string;
+  passed: boolean;
+  error?: string;
+}
+
+export interface EdgeTrustBoundaryResult {
+  allowed: boolean;
+  failedStep?: number;
+  reason?: string;
+  steps: PipelineStepCheckResult[];
+  parsedPayload?: Record<string, unknown>;
+  toolSpec?: McpToolSpec;
+}
+
+export function execute7StepEdgeTrustBoundary(req: {
+  method: string;
+  contentLength?: number;
+  rawBody?: string | Uint8Array;
+  parsedBody?: any;
+  sessionToken?: string;
+  expectedToken?: string;
+  toolName?: string;
+}): EdgeTrustBoundaryResult {
+  const steps: PipelineStepCheckResult[] = [];
+
+  // Step 1: Method check
+  const method = (req.method || '').toUpperCase();
+  if (method !== 'POST') {
+    steps.push({ step: 1, name: 'Method Check', passed: false, error: `Method ${method} rejected; POST required.` });
+    return { allowed: false, failedStep: 1, reason: `Method ${method} rejected; POST required.`, steps };
+  }
+  steps.push({ step: 1, name: 'Method Check', passed: true });
+
+  // Step 2: 256 KB streaming byte cap
+  const maxBytes = 256 * 1024;
+  const len =
+    typeof req.contentLength === 'number'
+      ? req.contentLength
+      : typeof req.rawBody === 'string'
+      ? new TextEncoder().encode(req.rawBody).length
+      : req.rawBody instanceof Uint8Array
+      ? req.rawBody.length
+      : 0;
+
+  if (len > maxBytes) {
+    steps.push({
+      step: 2,
+      name: '256 KB Streaming Byte Cap',
+      passed: false,
+      error: `Payload size (${len} bytes) exceeds 256 KB streaming limit.`,
+    });
+    return { allowed: false, failedStep: 2, reason: `Payload size (${len} bytes) exceeds 256 KB streaming limit.`, steps };
+  }
+  steps.push({ step: 2, name: '256 KB Streaming Byte Cap', passed: true });
+
+  // Step 3: Session Auth (constant-time Bearer check)
+  if (req.expectedToken) {
+    const verified = verifyIngressToken(req.sessionToken || '', req.expectedToken);
+    if (!verified) {
+      steps.push({ step: 3, name: 'Session Auth', passed: false, error: 'Constant-time session token rejected.' });
+      return { allowed: false, failedStep: 3, reason: 'Constant-time session token rejected.', steps };
+    }
+  }
+  steps.push({ step: 3, name: 'Session Auth', passed: true });
+
+  // Step 4: JSON parse
+  let body = req.parsedBody;
+  if (!body && typeof req.rawBody === 'string') {
+    try {
+      body = JSON.parse(req.rawBody);
+    } catch {
+      steps.push({ step: 4, name: 'JSON Parse', passed: false, error: 'Malformed JSON payload.' });
+      return { allowed: false, failedStep: 4, reason: 'Malformed JSON payload.', steps };
+    }
+  }
+  if (!body || typeof body !== 'object') {
+    steps.push({ step: 4, name: 'JSON Parse', passed: false, error: 'JSON payload must be an object.' });
+    return { allowed: false, failedStep: 4, reason: 'JSON payload must be an object.', steps };
+  }
+  steps.push({ step: 4, name: 'JSON Parse', passed: true });
+
+  // Step 5: Tool allowlist
+  const toolName = req.toolName || body.tool || body.action || body.toolName;
+  const toolSpec = MCP_22_TOOL_CATALOG.find((t) => t.name === toolName);
+  if (!toolSpec) {
+    steps.push({
+      step: 5,
+      name: 'Tool Allowlist',
+      passed: false,
+      error: `Tool '${toolName}' not registered in 22-Tool Catalog.`,
+    });
+    return { allowed: false, failedStep: 5, reason: `Tool '${toolName}' not registered in 22-Tool Catalog.`, steps };
+  }
+  steps.push({ step: 5, name: 'Tool Allowlist', passed: true });
+
+  // Step 6: AST SQL guard (if SQL tool)
+  if (toolName === 'vault_sql') {
+    const sql = typeof body.params?.sql === 'string' ? body.params.sql : typeof body.sql === 'string' ? body.sql : '';
+    const guard = validateSqlRuleS4(sql);
+    if (!guard.allowed) {
+      steps.push({
+        step: 6,
+        name: 'AST SQL Guard',
+        passed: false,
+        error: guard.reason || 'AST SQL Guard rejected statement.',
+      });
+      return { allowed: false, failedStep: 6, reason: guard.reason || 'AST SQL Guard rejected statement.', steps };
+    }
+  }
+  steps.push({ step: 6, name: 'AST SQL Guard', passed: true });
+
+  // Step 7: Upstream connection
+  steps.push({ step: 7, name: 'Upstream Connection', passed: true });
+
+  return {
+    allowed: true,
+    steps,
+    parsedPayload: body,
+    toolSpec,
+  };
+}

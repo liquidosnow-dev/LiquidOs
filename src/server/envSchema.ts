@@ -2,68 +2,121 @@ import { z } from 'zod';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 
-const optionalLoopbackUrlSchema = z
-  .string()
-  .trim()
-  .optional()
-  .transform((v) => (v === '' ? undefined : v))
-  .refine(
-    (val) => {
-      if (!val) return true;
-      try {
-        const parsed = new URL(val);
-        return (
-          (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
-          LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase()) &&
-          !parsed.username &&
-          !parsed.password
-        );
-      } catch {
-        return false;
-      }
-    },
-    { message: 'Must be an http/https loopback URL (127.0.0.1, localhost, or ::1) without credentials' }
-  );
+export function sanitizeEnvString(raw: unknown): string | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  let val = String(raw).trim();
+  for (let i = 0; i < 3; i++) {
+    if (
+      (val.startsWith('"') && val.endsWith('"') && val.length >= 2) ||
+      (val.startsWith("'") && val.endsWith("'") && val.length >= 2)
+    ) {
+      val = val.slice(1, -1).trim();
+    }
+  }
+  const lower = val.toLowerCase();
+  if (
+    !val ||
+    lower === 'undefined' ||
+    lower === 'null' ||
+    lower === 'none' ||
+    lower === 'false' ||
+    lower === 'disabled' ||
+    lower === 'n/a' ||
+    lower === 'na' ||
+    lower === 'tbd' ||
+    lower === 'todo' ||
+    lower === 'changeme' ||
+    lower === 'redacted' ||
+    val === '""' ||
+    val === "''" ||
+    val.startsWith('MY_') ||
+    val.startsWith('<') ||
+    val.startsWith('__AISTUDIO_SECRET_') ||
+    val === 'YOUR_API_KEY' ||
+    val.includes('PLACEHOLDER')
+  ) {
+    return undefined;
+  }
+  return val;
+}
 
-const optionalHttpsUrlSchema = z
-  .string()
-  .trim()
-  .optional()
-  .transform((v) => (v === '' ? undefined : v))
-  .refine(
-    (val) => {
-      if (!val) return true;
-      try {
-        const parsed = new URL(val);
-        return parsed.protocol === 'https:' && Boolean(parsed.hostname);
-      } catch {
-        return false;
-      }
-    },
-    { message: 'Must be a valid https:// URL' }
-  );
+const optionalLoopbackUrlSchema = z.preprocess(
+  sanitizeEnvString,
+  z
+    .string()
+    .optional()
+    .refine(
+      (val) => {
+        if (!val) return true;
+        try {
+          const parsed = new URL(val);
+          return (
+            (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+            LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase()) &&
+            !parsed.username &&
+            !parsed.password
+          );
+        } catch {
+          return false;
+        }
+      },
+      { message: 'Must be an http/https loopback URL (127.0.0.1, localhost, or ::1) without credentials' }
+    )
+);
+
+const optionalHttpsUrlSchema = z.preprocess(
+  sanitizeEnvString,
+  z
+    .string()
+    .optional()
+    .refine(
+      (val) => {
+        if (!val) return true;
+        try {
+          const parsed = new URL(val);
+          return parsed.protocol === 'https:' && Boolean(parsed.hostname);
+        } catch {
+          return false;
+        }
+      },
+      { message: 'Must be a valid https:// URL' }
+    )
+);
 
 export const serverEnvSchema = z.object({
-  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  GEMINI_API_KEY: z.string().trim().optional(),
-  CONTROL_PLANE_ADMIN_SECRET: z.string().trim().optional(),
-  SUBSTRATE_LOCAL_TOKEN: z.string().trim().optional(),
-  CONNECTOR_ENCRYPTION_KEY: z.string().trim().optional(),
+  NODE_ENV: z.preprocess(
+    (v) => sanitizeEnvString(v) ?? 'development',
+    z.enum(['development', 'production', 'test']).default('development')
+  ),
+  PORT: z.preprocess(
+    (v) => (v === '' || v === '""' || v === "''" ? undefined : v),
+    z.coerce.number().int().min(1).max(65535).default(3000)
+  ),
+  GEMINI_API_KEY: z.preprocess(sanitizeEnvString, z.string().optional()),
+  CONTROL_PLANE_ADMIN_SECRET: z.preprocess(sanitizeEnvString, z.string().optional()),
+  SUBSTRATE_LOCAL_TOKEN: z.preprocess(sanitizeEnvString, z.string().optional()),
+  CONNECTOR_ENCRYPTION_KEY: z.preprocess(sanitizeEnvString, z.string().optional()),
   JIRA_BASE_URL: optionalHttpsUrlSchema,
-  JIRA_USER_EMAIL: z
-    .string()
-    .trim()
-    .optional()
-    .transform((v) => (v === '' ? undefined : v))
-    .refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), {
-      message: 'JIRA_USER_EMAIL must be a valid email address',
-    }),
-  JIRA_API_TOKEN: z.string().trim().optional(),
+  JIRA_USER_EMAIL: z.preprocess(
+    sanitizeEnvString,
+    z
+      .string()
+      .optional()
+      .refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), {
+        message: 'JIRA_USER_EMAIL must be a valid email address',
+      })
+  ),
+  JIRA_API_TOKEN: z.preprocess(sanitizeEnvString, z.string().optional()),
   OLLAMA_BASE_URL: optionalLoopbackUrlSchema,
   LM_STUDIO_BASE_URL: optionalLoopbackUrlSchema,
-  LIQUIDOS_RATE_LIMIT_MAX: z.coerce.number().int().min(10).max(100000).default(300),
-  LIQUIDOS_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300000).default(30000),
+  LIQUIDOS_RATE_LIMIT_MAX: z.preprocess(
+    (v) => (v === '' || v === '""' || v === "''" ? undefined : v),
+    z.coerce.number().int().min(10).max(100000).default(300)
+  ),
+  LIQUIDOS_REQUEST_TIMEOUT_MS: z.preprocess(
+    (v) => (v === '' || v === '""' || v === "''" ? undefined : v),
+    z.coerce.number().int().min(1000).max(300000).default(30000)
+  ),
 });
 
 export type ValidatedServerEnv = z.infer<typeof serverEnvSchema>;

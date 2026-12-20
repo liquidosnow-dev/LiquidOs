@@ -1,4 +1,5 @@
 import { redactSecrets } from './connectorVault.ts';
+import { sanitizeEnvString } from './envSchema.ts';
 
 export type LlamaProviderId = 'openrouter' | 'huggingface' | 'ollama';
 
@@ -44,9 +45,9 @@ export function assertLocalLoopbackUrl(rawUrl: string): string {
 
 export function resolveLocalEndpoint(customBaseUrl?: string): string {
   const candidate =
-    customBaseUrl?.trim() ||
-    process.env.OLLAMA_BASE_URL?.trim() ||
-    process.env.LM_STUDIO_BASE_URL?.trim() ||
+    sanitizeEnvString(customBaseUrl) ||
+    sanitizeEnvString(process.env.OLLAMA_BASE_URL) ||
+    sanitizeEnvString(process.env.LM_STUDIO_BASE_URL) ||
     'http://127.0.0.1:11434';
   return assertLocalLoopbackUrl(candidate);
 }

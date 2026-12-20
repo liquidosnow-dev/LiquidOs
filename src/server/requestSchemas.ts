@@ -48,6 +48,19 @@ export const connectorPurgeSchema = z.object({
     .optional(),
 });
 
+export const v1InferSchema = z.object({
+  prompt: z.string().trim().min(1, 'prompt is required').max(16_000),
+});
+
+export const v1ModerationReportSchema = z.object({
+  item_id: z
+    .string()
+    .trim()
+    .regex(/^[a-zA-Z0-9_.:-]{1,128}$/, 'item_id contains invalid characters'),
+  reason: z.string().trim().min(1, 'reason is required').max(128),
+  details: z.string().trim().max(2000).optional(),
+});
+
 export function validateJsonBody<T extends z.ZodTypeAny>(schema: T) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const parsed = schema.safeParse(req.body ?? {});

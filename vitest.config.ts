@@ -11,6 +11,7 @@ export default defineConfig({
       'src/signing/**/*.test.ts',
       'src/vault/**/*.test.ts',
       'src/server/**/*.test.ts',
+      'src/hooks/**/*.test.ts',
       'src/services/revocationMonitor.test.ts',
       'firestore.rules.test.ts',
     ],

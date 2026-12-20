@@ -84,3 +84,73 @@ test('Master 22-Tool MCP Catalog has 22 tools across 5 planes and enforces Rule 
   assert.equal(badAuth.isError, true);
   assert.equal(badAuth.finalState, 'FAILED');
 });
+
+test('7-Step Edge Trust-Boundary strictly enforces order and rejects out-of-spec frames', async () => {
+  const { execute7StepEdgeTrustBoundary, routeAnalyticalScan } = await import('./sovereignSubstrate');
+
+  // Step 1: Reject non-POST
+  const getRes = execute7StepEdgeTrustBoundary({ method: 'GET' });
+  assert.equal(getRes.allowed, false);
+  assert.equal(getRes.failedStep, 1);
+
+  // Step 2: Reject > 256 KB
+  const bigRes = execute7StepEdgeTrustBoundary({
+    method: 'POST',
+    contentLength: 300 * 1024,
+  });
+  assert.equal(bigRes.allowed, false);
+  assert.equal(bigRes.failedStep, 2);
+
+  // Step 3: Reject bad session auth
+  const badAuth = execute7StepEdgeTrustBoundary({
+    method: 'POST',
+    expectedToken: 'secret_expected',
+    sessionToken: 'secret_wrong',
+  });
+  assert.equal(badAuth.allowed, false);
+  assert.equal(badAuth.failedStep, 3);
+
+  // Step 4: Reject invalid JSON
+  const badJson = execute7StepEdgeTrustBoundary({
+    method: 'POST',
+    rawBody: '{ malformed json',
+  });
+  assert.equal(badJson.allowed, false);
+  assert.equal(badJson.failedStep, 4);
+
+  // Step 5: Reject unregistered tool
+  const unlisted = execute7StepEdgeTrustBoundary({
+    method: 'POST',
+    parsedBody: { tool: 'arbitrary_unregistered_hack' },
+  });
+  assert.equal(unlisted.allowed, false);
+  assert.equal(unlisted.failedStep, 5);
+
+  // Step 6: AST SQL guard rejects SQL mutations
+  const sqlMut = execute7StepEdgeTrustBoundary({
+    method: 'POST',
+    parsedBody: { tool: 'vault_sql', sql: 'DELETE FROM users WHERE 1=1' },
+  });
+  assert.equal(sqlMut.allowed, false);
+  assert.equal(sqlMut.failedStep, 6);
+
+  // All 7 steps pass on valid frame
+  const okPipeline = execute7StepEdgeTrustBoundary({
+    method: 'POST',
+    parsedBody: { tool: 'vault_sql', sql: 'SELECT id FROM pages LIMIT 5' },
+    expectedToken: 'tok_123',
+    sessionToken: 'tok_123',
+  });
+  assert.equal(okPipeline.allowed, true);
+  assert.equal(okPipeline.steps.length, 7);
+  assert.equal(okPipeline.steps.every((s) => s.passed), true);
+
+  // Plane IV Analytical Scan Routing
+  const smallScan = routeAnalyticalScan(500);
+  assert.equal(smallScan.engine, 'SQLite dbRO');
+  assert.equal(smallScan.offloadedToWorker, false);
+
+  const bigScan = routeAnalyticalScan(25000);
+  assert.equal(bigScan.engine, 'DuckDB-Wasm / Columnar OLAP');
+  assert.equal(bigScan.offloadedToWorker, true);
+});
