@@ -139,6 +139,9 @@ const PlayStoreAuditView = lazy(() =>
 const TrainingSuiteTab = lazy(() =>
   import('./components/TrainingSuiteTab').then((m) => ({ default: m.TrainingSuiteTab }))
 );
+const JarvisLocalView = lazy(() =>
+  import('./components/JarvisLocalView').then((m) => ({ default: m.JarvisLocalView }))
+);
 const BuildCounterWidget = lazy(() =>
   import('./components/BuildCounterWidget').then((m) => ({ default: m.BuildCounterWidget }))
 );
@@ -3239,6 +3242,11 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
                         onExportJson={handleExportTrainingBundle}
                         onImportJson={handleImportTrainingBundle}
                       />
+                    </Suspense>
+                  }
+                  renderJarvis={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Jarvis Local Brain...</div>}>
+                      <JarvisLocalView />
                     </Suspense>
                   }
                   renderTerminal={

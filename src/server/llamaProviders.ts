@@ -44,12 +44,24 @@ export function assertLocalLoopbackUrl(rawUrl: string): string {
 }
 
 export function resolveLocalEndpoint(customBaseUrl?: string): string {
-  const candidate =
-    sanitizeEnvString(customBaseUrl) ||
-    sanitizeEnvString(process.env.OLLAMA_BASE_URL) ||
-    sanitizeEnvString(process.env.LM_STUDIO_BASE_URL) ||
-    'http://127.0.0.1:11434';
-  return assertLocalLoopbackUrl(candidate);
+  const custom = sanitizeEnvString(customBaseUrl);
+  if (custom) {
+    return assertLocalLoopbackUrl(custom);
+  }
+  for (const envCandidate of [
+    sanitizeEnvString(process.env.OLLAMA_BASE_URL),
+    sanitizeEnvString(process.env.LM_STUDIO_BASE_URL),
+  ]) {
+    if (!envCandidate) continue;
+    try {
+      new URL(envCandidate);
+    } catch {
+      // Skip non-URL container placeholder strings injected into optional env vars.
+      continue;
+    }
+    return assertLocalLoopbackUrl(envCandidate);
+  }
+  return assertLocalLoopbackUrl('http://127.0.0.1:11434');
 }
 
 export interface ProviderCircuitState {

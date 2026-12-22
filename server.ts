@@ -112,6 +112,7 @@ import {
 import { validateServerEnv } from './src/server/envSchema.ts';
 import { apiNotFoundHandler, apiErrorHandler } from './src/server/errorMiddleware.ts';
 import { registerV1ComplianceRoutes } from './src/server/v1ComplianceRoutes.ts';
+import { registerJarvisRoutes } from './src/server/jarvisRoutes.ts';
 import {
   createRateLimitMiddleware,
   getOperationalMetrics,
@@ -3606,6 +3607,7 @@ app.post('/api/training/state', validateJsonBody(trainingStateSchema), (req: Req
 });
 
 registerV1ComplianceRoutes(app);
+registerJarvisRoutes(app);
 
 async function startServer() {
   app.use('/api', apiNotFoundHandler);

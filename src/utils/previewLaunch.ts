@@ -16,6 +16,7 @@ const VALID_WORKBENCH_TABS: readonly WorkspaceTabType[] = [
   'testing',
   'training',
   'benchmarks',
+  'jarvis',
   'terminal',
   'metrics',
   'commits',

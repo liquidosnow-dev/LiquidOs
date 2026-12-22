@@ -62,6 +62,7 @@ export type WorkspaceTabType =
   | 'testing'
   | 'training'
   | 'benchmarks'
+  | 'jarvis'
   | 'terminal'
   | 'metrics'
   | 'commits'
@@ -97,6 +98,7 @@ function getDomainForTab(tab: WorkspaceTabType): PrimaryDomainId {
     case 'training':
     case 'testing':
     case 'benchmarks':
+    case 'jarvis':
       return 'test_train';
     case 'architecture':
     case 'origin_nexus':
@@ -127,6 +129,7 @@ interface PreviewCanvasProps {
   renderTesting?: React.ReactNode;
   renderTrainingSuite?: React.ReactNode;
   renderBenchmarks?: React.ReactNode;
+  renderJarvis?: React.ReactNode;
   renderTerminal?: React.ReactNode;
   renderMetrics?: React.ReactNode;
   renderCommits?: React.ReactNode;
@@ -163,6 +166,7 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
   renderTesting,
   renderTrainingSuite,
   renderBenchmarks,
+  renderJarvis,
   renderTerminal,
   renderMetrics,
   renderCommits,
@@ -934,6 +938,21 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
                   <Gauge className="w-3.5 h-3.5" />
                   <span>Live Benchmarks</span>
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'jarvis'}
+                  data-testid="tab-jarvis"
+                  onClick={() => onChangeTab('jarvis')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'jarvis'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Cpu className="w-3.5 h-3.5" />
+                  <span>Jarvis Local</span>
+                </button>
               </>
             )}
 
@@ -1316,6 +1335,8 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
         {activeTab === 'training' && renderTrainingSuite}
 
         {activeTab === 'benchmarks' && renderBenchmarks}
+
+        {activeTab === 'jarvis' && renderJarvis}
 
         {activeTab === 'terminal' && renderTerminal}
 

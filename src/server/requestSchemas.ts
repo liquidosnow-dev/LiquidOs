@@ -61,6 +61,25 @@ export const v1ModerationReportSchema = z.object({
   details: z.string().trim().max(2000).optional(),
 });
 
+export const jarvisCritiqueSchema = z
+  .object({
+    mode: z.enum(['general', 'business', 'website_roast', 'copywriting']).default('general'),
+    prompt: z.string().trim().max(12_000).default(''),
+    url: z.string().trim().max(4096).optional(),
+    model: z
+      .string()
+      .trim()
+      .regex(/^[a-zA-Z0-9._:/-]{1,128}$/, 'Invalid model identifier')
+      .optional(),
+    localBaseUrl: z.string().trim().max(256).optional(),
+    temperature: z.coerce.number().min(0).max(2).optional(),
+    maxTokens: z.coerce.number().int().min(64).max(4096).optional(),
+  })
+  .refine((data) => Boolean(data.prompt.trim() || (data.url && data.url.trim())), {
+    message: 'Provide a prompt, a website URL to roast, or both.',
+    path: ['prompt'],
+  });
+
 export function validateJsonBody<T extends z.ZodTypeAny>(schema: T) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const parsed = schema.safeParse(req.body ?? {});

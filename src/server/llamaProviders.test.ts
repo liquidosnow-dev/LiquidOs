@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assertLocalLoopbackUrl,
   getLlamaProvidersStatus,
+  resolveLocalEndpoint,
   runLlamaProviderChat,
 } from './llamaProviders';
 
@@ -73,5 +74,23 @@ describe('llamaProviders SSRF guard & fail-closed inference', () => {
 
     const statuses = await getLlamaProvidersStatus(async () => new Response('', { status: 404 }));
     expect(statuses.map((s) => s.provider)).toEqual(['openrouter', 'huggingface', 'ollama']);
+  });
+
+  it('ignores unparseable placeholder strings in OLLAMA_BASE_URL while still rejecting explicit bad overrides', () => {
+    const prevOllama = process.env.OLLAMA_BASE_URL;
+    const prevLm = process.env.LM_STUDIO_BASE_URL;
+    process.env.OLLAMA_BASE_URL = 'NOT_A_URL_PLACEHOLDER';
+    process.env.LM_STUDIO_BASE_URL = 'ALSO_NOT_A_URL';
+    try {
+      expect(resolveLocalEndpoint()).toBe('http://127.0.0.1:11434');
+      expect(() => resolveLocalEndpoint('NOT_A_URL_OVERRIDE')).toThrow();
+      process.env.OLLAMA_BASE_URL = 'https://evil.example.com';
+      expect(() => resolveLocalEndpoint()).toThrow();
+    } finally {
+      if (prevOllama === undefined) delete process.env.OLLAMA_BASE_URL;
+      else process.env.OLLAMA_BASE_URL = prevOllama;
+      if (prevLm === undefined) delete process.env.LM_STUDIO_BASE_URL;
+      else process.env.LM_STUDIO_BASE_URL = prevLm;
+    }
   });
 });
