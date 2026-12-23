@@ -142,6 +142,9 @@ const TrainingSuiteTab = lazy(() =>
 const JarvisLocalView = lazy(() =>
   import('./components/JarvisLocalView').then((m) => ({ default: m.JarvisLocalView }))
 );
+const FounderHarnessFloat = lazy(() =>
+  import('./components/FounderHarnessFloat').then((m) => ({ default: m.FounderHarnessFloat }))
+);
 const BuildCounterWidget = lazy(() =>
   import('./components/BuildCounterWidget').then((m) => ({ default: m.BuildCounterWidget }))
 );
@@ -3566,6 +3569,13 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
           onOpenPublishTab={() => handleOpenWorkbenchTab('publish')}
           onExportBundle={handleExportTrainingBundle}
           onResetBaseline={handleResetBaseline}
+        />
+      </Suspense>
+      <Suspense fallback={null}>
+        <FounderHarnessFloat
+          onPushToWorkspaceCanvas={(html, filename) =>
+            handleRunInCanvas(html, 'html', filename)
+          }
         />
       </Suspense>
       <OfflineIndicator />
