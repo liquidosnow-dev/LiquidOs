@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { Suspense, lazy, useState, useEffect, useRef, useMemo } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { AuditLedgerEntry, Project, ProjectFile, ModelOption, Collaborator, ModelHyperparameters, ChatMessage, ToolCall } from './types';
 import { TEMPLATES, AppTemplate } from './services/templates';
 import { useAssistantSentiment } from './hooks/useAssistantSentiment';
@@ -145,9 +145,29 @@ const JarvisLocalView = lazy(() =>
 const FounderHarnessFloat = lazy(() =>
   import('./components/FounderHarnessFloat').then((m) => ({ default: m.FounderHarnessFloat }))
 );
+const UltraDualityView = lazy(() =>
+  import('./components/UltraDualityView').then((m) => ({ default: m.UltraDualityView }))
+);
+const ImmuneHardeningView = lazy(() =>
+  import('./components/ImmuneHardeningView').then((m) => ({ default: m.ImmuneHardeningView }))
+);
+const CommandPaletteModal = lazy(() =>
+  import('./components/CommandPaletteModal').then((m) => ({ default: m.CommandPaletteModal }))
+);
+const TelemetryDock = lazy(() =>
+  import('./components/TelemetryDock').then((m) => ({ default: m.TelemetryDock }))
+);
 const BuildCounterWidget = lazy(() =>
   import('./components/BuildCounterWidget').then((m) => ({ default: m.BuildCounterWidget }))
 );
+import {
+  LAYOUT_PRESET_CONFIG,
+  loadFocusShellPreferences,
+  saveFocusShellPreferences,
+  type CommandPaletteItem,
+  type FocusShellPreferences,
+  type LayoutPresetId,
+} from './utils/focusShellState';
 import {
   createInitialBuildTracker,
   createInitialTrainingBundle,
@@ -418,6 +438,83 @@ export default function App() {
   );
   const [workbenchOpen, setWorkbenchOpen] = useState<boolean>(initialLaunch.workbenchOpen);
   const [isFoyerOpen, setIsFoyerOpen] = useState<boolean>(initialLaunch.isFoyerOpen);
+
+  // Focus Shell Preferences (Air-Gap mode, Layout Presets, Telemetry Dock, Magnetic Harness)
+  const [focusPrefs, setFocusPrefs] = useState<FocusShellPreferences>(() =>
+    loadFocusShellPreferences()
+  );
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [harnessOpenSeq, setHarnessOpenSeq] = useState(0);
+  const [telemetrySweepSeq, setTelemetrySweepSeq] = useState(0);
+
+  const updateFocusPrefs = useCallback(
+    (updater: (prev: FocusShellPreferences) => FocusShellPreferences) => {
+      setFocusPrefs((prev) => {
+        const next = updater(prev);
+        saveFocusShellPreferences(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const applyLayoutPreset = useCallback(
+    (preset: LayoutPresetId) => {
+      const cfg = LAYOUT_PRESET_CONFIG[preset];
+      setIsFoyerOpen(false);
+      setWorkbenchOpen(true);
+      setRightPanelTab(cfg.targetTab);
+      updateFocusPrefs((prev) => ({
+        ...prev,
+        layoutPreset: preset,
+        telemetryDockOpen: cfg.telemetryDockOpen,
+      }));
+      if (cfg.openHarness) {
+        setHarnessOpenSeq((n) => n + 1);
+      }
+    },
+    [updateFocusPrefs]
+  );
+
+  const handleCommandExecute = useCallback(
+    (item: CommandPaletteItem) => {
+      const { action } = item;
+      if (action.kind === 'preset') {
+        applyLayoutPreset(action.preset);
+      } else if (action.kind === 'tab') {
+        setIsFoyerOpen(false);
+        setWorkbenchOpen(true);
+        setRightPanelTab(action.tab);
+      } else if (action.kind === 'toggle_telemetry') {
+        updateFocusPrefs((prev) => ({ ...prev, telemetryDockOpen: !prev.telemetryDockOpen }));
+      } else if (action.kind === 'toggle_mode') {
+        updateFocusPrefs((prev) => ({
+          ...prev,
+          operatingMode: prev.operatingMode === 'air_gapped' ? 'cloud_opt_in' : 'air_gapped',
+        }));
+      } else if (action.kind === 'open_harness') {
+        setHarnessOpenSeq((n) => n + 1);
+      } else if (action.kind === 'run_sweep') {
+        updateFocusPrefs((prev) => ({ ...prev, telemetryDockOpen: true }));
+        setTelemetrySweepSeq((n) => n + 1);
+      }
+    },
+    [applyLayoutPreset, updateFocusPrefs]
+  );
+
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((open) => !open);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        updateFocusPrefs((prev) => ({ ...prev, telemetryDockOpen: !prev.telemetryDockOpen }));
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
+  }, [updateFocusPrefs]);
 
   useEffect(() => {
     const syncFromUrl = () => {
@@ -3252,6 +3349,16 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
                       <JarvisLocalView />
                     </Suspense>
                   }
+                  renderDuality={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Ultra-Duality Pipeline...</div>}>
+                      <UltraDualityView operatingMode={focusPrefs.operatingMode} />
+                    </Suspense>
+                  }
+                  renderImmune={
+                    <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading 5-Pass Immune System...</div>}>
+                      <ImmuneHardeningView />
+                    </Suspense>
+                  }
                   renderTerminal={
                     <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading Terminal...</div>}>
                       <InteractiveTerminal
@@ -3576,8 +3683,105 @@ Use the workspace tabs (**Preview**, **File Explorer**, **Contract**, **Settings
           onPushToWorkspaceCanvas={(html, filename) =>
             handleRunInCanvas(html, 'html', filename)
           }
+          externalOpenRequestSeq={harnessOpenSeq}
+          snapZone={focusPrefs.harnessSnapZone}
+          onChangeSnapZone={(zone) =>
+            updateFocusPrefs((prev) => ({ ...prev, harnessSnapZone: zone }))
+          }
+          windowOpacity={focusPrefs.harnessOpacity}
+          onChangeWindowOpacity={(opacity) =>
+            updateFocusPrefs((prev) => ({ ...prev, harnessOpacity: opacity }))
+          }
         />
       </Suspense>
+
+      {/* Ultra-focused slim command strip (presets, air-gap toggle, telemetry dock, Cmd+K) */}
+      <div
+        role="toolbar"
+        aria-label="Workspace focus controls"
+        data-testid="focus-command-strip"
+        className={`fixed ${focusPrefs.telemetryDockOpen ? 'bottom-[11.5rem]' : 'bottom-3'} left-1/2 -translate-x-1/2 z-40 hidden md:flex items-center gap-1 px-2 py-1 rounded-lg bg-[#070b14]/92 backdrop-blur-md border border-slate-800/90 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.9)] text-[11px] text-slate-300 transition-transform duration-150`}
+      >
+        {(['build', 'audit', 'briefing'] as LayoutPresetId[]).map((presetId) => (
+          <button
+            key={presetId}
+            type="button"
+            onClick={() => applyLayoutPreset(presetId)}
+            className={`px-2 py-1 rounded-md capitalize cursor-pointer whitespace-nowrap transition-colors ${
+              focusPrefs.layoutPreset === presetId
+                ? 'bg-cyan-500/18 text-cyan-100 font-medium'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            {LAYOUT_PRESET_CONFIG[presetId].label}
+          </button>
+        ))}
+        <span className="h-3.5 w-px bg-slate-800 mx-1" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={() =>
+            updateFocusPrefs((prev) => ({
+              ...prev,
+              operatingMode: prev.operatingMode === 'air_gapped' ? 'cloud_opt_in' : 'air_gapped',
+            }))
+          }
+          data-testid="operating-mode-toggle"
+          title="Toggle global Air-Gapped ($0.00) lock vs Cloud Opt-In"
+          className={`px-2 py-1 rounded-md cursor-pointer whitespace-nowrap transition-colors ${
+            focusPrefs.operatingMode === 'air_gapped'
+              ? 'text-emerald-300 hover:bg-emerald-500/10'
+              : 'text-amber-300 hover:bg-amber-500/10'
+          }`}
+        >
+          {focusPrefs.operatingMode === 'air_gapped' ? 'Air-Gapped ($0.00)' : 'Cloud Opt-In'}
+        </button>
+        <span className="h-3.5 w-px bg-slate-800 mx-1" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={() =>
+            updateFocusPrefs((prev) => ({ ...prev, telemetryDockOpen: !prev.telemetryDockOpen }))
+          }
+          data-testid="telemetry-dock-toggle"
+          title="Toggle live Telemetry Dock (Ctrl+J)"
+          className={`px-2 py-1 rounded-md cursor-pointer whitespace-nowrap transition-colors ${
+            focusPrefs.telemetryDockOpen ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          Telemetry
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsCommandPaletteOpen(true)}
+          data-testid="command-palette-trigger"
+          title="Open Command Palette (Cmd/Ctrl+K)"
+          className="px-2 py-1 rounded-md text-slate-300 hover:text-white hover:bg-white/10 font-mono cursor-pointer whitespace-nowrap"
+        >
+          ⌘K
+        </button>
+      </div>
+
+      <Suspense fallback={null}>
+        <TelemetryDock
+          isOpen={focusPrefs.telemetryDockOpen}
+          onClose={() => updateFocusPrefs((prev) => ({ ...prev, telemetryDockOpen: false }))}
+          sweepTriggerSeq={telemetrySweepSeq}
+          onOpenImmuneLoop={() => {
+            setIsFoyerOpen(false);
+            setWorkbenchOpen(true);
+            setRightPanelTab('immune');
+          }}
+        />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <CommandPaletteModal
+          isOpen={isCommandPaletteOpen}
+          onClose={() => setIsCommandPaletteOpen(false)}
+          onExecute={handleCommandExecute}
+          operatingMode={focusPrefs.operatingMode}
+        />
+      </Suspense>
+
       <OfflineIndicator />
     </div>
   );

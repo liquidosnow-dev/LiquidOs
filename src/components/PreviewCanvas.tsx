@@ -63,6 +63,8 @@ export type WorkspaceTabType =
   | 'training'
   | 'benchmarks'
   | 'jarvis'
+  | 'duality'
+  | 'immune'
   | 'terminal'
   | 'metrics'
   | 'commits'
@@ -99,6 +101,8 @@ function getDomainForTab(tab: WorkspaceTabType): PrimaryDomainId {
     case 'testing':
     case 'benchmarks':
     case 'jarvis':
+    case 'duality':
+    case 'immune':
       return 'test_train';
     case 'architecture':
     case 'origin_nexus':
@@ -130,6 +134,8 @@ interface PreviewCanvasProps {
   renderTrainingSuite?: React.ReactNode;
   renderBenchmarks?: React.ReactNode;
   renderJarvis?: React.ReactNode;
+  renderDuality?: React.ReactNode;
+  renderImmune?: React.ReactNode;
   renderTerminal?: React.ReactNode;
   renderMetrics?: React.ReactNode;
   renderCommits?: React.ReactNode;
@@ -167,6 +173,8 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
   renderTrainingSuite,
   renderBenchmarks,
   renderJarvis,
+  renderDuality,
+  renderImmune,
   renderTerminal,
   renderMetrics,
   renderCommits,
@@ -953,6 +961,36 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
                   <Cpu className="w-3.5 h-3.5" />
                   <span>Jarvis Local</span>
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'duality'}
+                  data-testid="tab-duality"
+                  onClick={() => onChangeTab('duality')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'duality'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Ultra-Duality</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'immune'}
+                  data-testid="tab-immune"
+                  onClick={() => onChangeTab('immune')}
+                  className={`mercury-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap border ${
+                    activeTab === 'immune'
+                      ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-100 font-semibold'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Activity className="w-3.5 h-3.5" />
+                  <span>Immune Loop</span>
+                </button>
               </>
             )}
 
@@ -1337,6 +1375,9 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
         {activeTab === 'benchmarks' && renderBenchmarks}
 
         {activeTab === 'jarvis' && renderJarvis}
+
+        {activeTab === 'duality' && renderDuality}
+        {activeTab === 'immune' && renderImmune}
 
         {activeTab === 'terminal' && renderTerminal}
 

@@ -110,6 +110,65 @@ export function createRateLimitMiddleware(options: RateLimitOptions) {
   };
 }
 
+export interface TelemetryAnchorEvent {
+  id: string;
+  method: string;
+  path: string;
+  status: number;
+  durationMs: number;
+  is5xx: boolean;
+  timestamp: string;
+}
+
+export interface TelemetryAnchorsSnapshot {
+  totalBuffered: number;
+  p50LatencyMs: number;
+  p95LatencyMs: number;
+  recent5xxCount: number;
+  errorRate5xxPct: number;
+  rollbackRecommended: boolean;
+  rollbackThreshold5xx: number;
+  recent: TelemetryAnchorEvent[];
+}
+
+const MAX_TELEMETRY_ANCHORS = 200;
+const ROLLBACK_5XX_WINDOW = 20;
+const ROLLBACK_5XX_THRESHOLD = 3;
+const telemetryAnchors: TelemetryAnchorEvent[] = [];
+let anchorSeq = 0;
+
+function computePercentile(sortedValues: number[], pct: number): number {
+  if (sortedValues.length === 0) return 0;
+  const idx = Math.min(sortedValues.length - 1, Math.max(0, Math.ceil((pct / 100) * sortedValues.length) - 1));
+  return sortedValues[idx];
+}
+
+export function getTelemetryAnchorsSnapshot(): TelemetryAnchorsSnapshot {
+  const durations = telemetryAnchors.map((a) => a.durationMs).sort((a, b) => a - b);
+  const tailWindow = telemetryAnchors.slice(-ROLLBACK_5XX_WINDOW);
+  const recent5xxCount = tailWindow.filter((a) => a.is5xx).length;
+  const errorRate5xxPct =
+    telemetryAnchors.length > 0
+      ? Math.round((telemetryAnchors.filter((a) => a.is5xx).length / telemetryAnchors.length) * 1000) / 10
+      : 0;
+
+  return {
+    totalBuffered: telemetryAnchors.length,
+    p50LatencyMs: computePercentile(durations, 50),
+    p95LatencyMs: computePercentile(durations, 95),
+    recent5xxCount,
+    errorRate5xxPct,
+    rollbackRecommended: recent5xxCount >= ROLLBACK_5XX_THRESHOLD,
+    rollbackThreshold5xx: ROLLBACK_5XX_THRESHOLD,
+    recent: telemetryAnchors.slice(-40).reverse(),
+  };
+}
+
+export function resetTelemetryAnchors(): void {
+  telemetryAnchors.length = 0;
+  anchorSeq = 0;
+}
+
 export function requestTelemetryAndLoggingMiddleware(
   req: Request,
   res: Response,
@@ -128,9 +187,24 @@ export function requestTelemetryAndLoggingMiddleware(
 
   res.on('finish', () => {
     const status = res.statusCode;
+    const durationMs = Math.max(0, Date.now() - startedAt);
     if (status >= 200 && status < 400) counters.status2xx += 1;
     else if (status >= 400 && status < 500) counters.status4xx += 1;
     else if (status >= 500) counters.status5xx += 1;
+
+    anchorSeq += 1;
+    telemetryAnchors.push({
+      id: `TA-${anchorSeq}`,
+      method: req.method,
+      path: redactSecrets(cleanPath).slice(0, 120),
+      status,
+      durationMs,
+      is5xx: status >= 500,
+      timestamp: new Date().toISOString(),
+    });
+    if (telemetryAnchors.length > MAX_TELEMETRY_ANCHORS) {
+      telemetryAnchors.shift();
+    }
 
     if (process.env.LIQUIDOS_ACCESS_LOG === '1' || status >= 500) {
       console.log(
@@ -140,7 +214,7 @@ export function requestTelemetryAndLoggingMiddleware(
           method: req.method,
           path: redactSecrets(cleanPath),
           status,
-          durationMs: Date.now() - startedAt,
+          durationMs,
           timestamp: new Date().toISOString(),
         })
       );

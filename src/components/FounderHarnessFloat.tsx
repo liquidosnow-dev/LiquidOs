@@ -36,8 +36,15 @@ import {
   type IntuitiveNextAction,
 } from '../utils/founderHarness';
 
+import type { HarnessSnapZone } from '../utils/focusShellState';
+
 interface FounderHarnessFloatProps {
   onPushToWorkspaceCanvas?: (html: string, filename: string) => void;
+  externalOpenRequestSeq?: number;
+  snapZone?: HarnessSnapZone;
+  onChangeSnapZone?: (zone: HarnessSnapZone) => void;
+  windowOpacity?: number;
+  onChangeWindowOpacity?: (opacity: number) => void;
 }
 
 type StudioTab = 'blend' | 'gaps' | 'promoter' | 'plugins';
@@ -64,14 +71,53 @@ const CHANGE_TEXT_COLOR: Record<GapChangeType, string> = {
   RETAINED: 'text-slate-300',
 };
 
+const SNAP_ANCHOR_CLASS: Record<HarnessSnapZone, string> = {
+  'bottom-left': 'fixed bottom-16 left-3 sm:left-5 max-h-[82vh]',
+  'bottom-right': 'fixed bottom-16 right-3 sm:right-5 max-h-[82vh]',
+  'top-right': 'fixed top-16 right-3 sm:right-5 max-h-[82vh]',
+  'right-rail': 'fixed top-14 bottom-12 right-0 max-h-none rounded-r-none',
+};
+
+const SNAP_TRIGGER_CLASS: Record<HarnessSnapZone, string> = {
+  'bottom-left': 'fixed bottom-16 left-3 sm:left-5',
+  'bottom-right': 'fixed bottom-16 right-3 sm:right-5',
+  'top-right': 'fixed top-16 right-3 sm:right-5',
+  'right-rail': 'fixed bottom-16 right-3 sm:right-5',
+};
+
 export const FounderHarnessFloat: React.FC<FounderHarnessFloatProps> = ({
   onPushToWorkspaceCanvas,
+  externalOpenRequestSeq = 0,
+  snapZone: controlledSnapZone,
+  onChangeSnapZone,
+  windowOpacity,
+  onChangeWindowOpacity,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [localSnapZone, setLocalSnapZone] = useState<HarnessSnapZone>('bottom-left');
+  const [localOpacity, setLocalOpacity] = useState<number>(0.96);
   const [tab, setTab] = useState<StudioTab>('blend');
   const [floatSize, setFloatSize] = useState<FloatSize>('split');
   const [gapFilter, setGapFilter] = useState<'ALL' | GapChangeType>('ALL');
   const [state, setState] = useState<FounderHarnessState>(() => loadFounderHarnessState());
+
+  const activeSnap = controlledSnapZone ?? localSnapZone;
+  const activeOpacity = windowOpacity ?? localOpacity;
+
+  const setSnap = (zone: HarnessSnapZone) => {
+    setOffset({ x: 0, y: 0 });
+    setLocalSnapZone(zone);
+    onChangeSnapZone?.(zone);
+  };
+
+  const setOpacity = (val: number) => {
+    setLocalOpacity(val);
+    onChangeWindowOpacity?.(val);
+  };
+
+  useEffect(() => {
+    if (externalOpenRequestSeq > 0) setIsOpen(true);
+  }, [externalOpenRequestSeq]);
   const [seedInput, setSeedInput] = useState<string>(String(state.seed));
   const [notice, setNotice] = useState<string | null>(null);
   const [dryRunOutput, setDryRunOutput] = useState<Record<string, string>>({});
@@ -345,7 +391,7 @@ export const FounderHarnessFloat: React.FC<FounderHarnessFloatProps> = ({
 
   if (!isOpen) {
     return (
-      <div className="fixed bottom-16 left-3 sm:left-5 z-35">
+      <div className={`${SNAP_TRIGGER_CLASS[activeSnap]} z-35`}>
         <button
           type="button"
           data-testid="founder-harness-trigger"
@@ -372,9 +418,9 @@ export const FounderHarnessFloat: React.FC<FounderHarnessFloatProps> = ({
       aria-label="Founder's Choice Floatable Harness Studio"
       style={{
         transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
-        opacity: state.blendOpacity,
+        opacity: activeOpacity,
       }}
-      className={`fixed bottom-16 left-3 sm:left-5 z-50 ${WIDTH_CLASS[floatSize]} max-h-[82vh] flex flex-col rounded-xl bg-slate-950/95 backdrop-blur-md border border-slate-200/15 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)] text-slate-100 overflow-hidden transition-[width] duration-150`}
+      className={`${SNAP_ANCHOR_CLASS[activeSnap]} z-50 ${activeSnap === 'right-rail' ? 'w-[min(94vw,460px)]' : WIDTH_CLASS[floatSize]} flex flex-col rounded-xl bg-slate-950/95 backdrop-blur-md border border-slate-200/15 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)] text-slate-100 overflow-hidden transition-[width,opacity] duration-150`}
     >
       {/* Drag Header */}
       <div
@@ -404,6 +450,45 @@ export const FounderHarnessFloat: React.FC<FounderHarnessFloatProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <div
+            className="hidden md:flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-950 border border-slate-200/10"
+            role="group"
+            aria-label="Magnetic edge snap zone"
+          >
+            {(
+              [
+                ['bottom-left', 'BL'],
+                ['bottom-right', 'BR'],
+                ['top-right', 'TR'],
+                ['right-rail', 'Rail'],
+              ] as Array<[HarnessSnapZone, string]>
+            ).map(([zone, label]) => (
+              <button
+                key={zone}
+                type="button"
+                onClick={() => setSnap(zone)}
+                title={`Snap to ${zone}`}
+                className={`px-1.5 py-0.5 rounded text-[11px] cursor-pointer whitespace-nowrap ${
+                  activeSnap === zone
+                    ? 'bg-cyan-500/20 text-cyan-100 font-medium'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <label className="hidden lg:inline-flex items-center gap-1 text-[10px] text-slate-400 px-1" title="Window opacity">
+            <input
+              type="range"
+              min={72}
+              max={100}
+              step={2}
+              value={Math.round(activeOpacity * 100)}
+              onChange={(e) => setOpacity(Number(e.target.value) / 100)}
+              className="w-12 accent-cyan-400 cursor-pointer"
+            />
+          </label>
           <div className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-950 border border-slate-200/10">
             {(['compact', 'split', 'wide'] as FloatSize[]).map((sz) => (
               <button
